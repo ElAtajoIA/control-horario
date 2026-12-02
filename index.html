@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <link rel="icon" href="data:," />
-    <title>Control horario — muestra</title>
+    <title>Control horario</title>
     <style>
       :root {
         --bg: #FFFFFF;
@@ -626,7 +626,7 @@
             <button type="button" class="btn-guardar" id="btn-guardar-empresa">Guardar</button>
             <button type="button" class="btn-borrar-emp" id="btn-quitar-logo">Quitar logo</button>
           </div>
-          <p class="nota-final">El logo se guarda en este aparato, junto a los demás datos de la muestra.</p>
+          <p class="nota-final">El logo se guarda en este aparato, junto a los demás datos.</p>
         </div>
         </div>
 
@@ -656,7 +656,7 @@
         <div class="tarjeta" style="margin-top:0;">
           <p class="pin-ayuda" style="margin-bottom:16px;">Si entras con tu cuenta de Google, los fichajes se guardan también en tu Google Drive: una carpeta «Control horario» con la hoja «Control horario - Registros» y una copia de seguridad. Los datos de este aparato siguen siendo los que mandan; Drive es la copia de archivo que puedes abrir cuando quieras. Solo entra el jefe: los empleados fichan con su nombre y su PIN, sin Google.</p>
           <div id="google-archivo" hidden>
-            <p class="pin-ayuda">Estás viendo la muestra desde un archivo descargado en este aparato, y así Google no puede entrar. Para usar Google Drive, abre la muestra desde su enlace web.</p>
+            <p class="pin-ayuda">Estás viendo esta página desde un archivo descargado en este aparato, y así Google no puede entrar. Para usar Google Drive, ábrela desde su enlace web.</p>
           </div>
           <div id="google-desconectado">
             <p class="pin-ayuda" id="google-ultima" style="margin-bottom:14px;" hidden></p>
@@ -679,8 +679,8 @@
       </section>
 
       <footer class="pie-muestra" role="note">
-        <strong>Esto es una muestra de prueba.</strong>
-        Sirve para ver cómo funcionaría el control horario. Los datos se guardan solo en este dispositivo. La versión real, con todos los empleados conectados a la vez y los datos guardados en la nube, es la propuesta v1, aparte.
+        <strong>Versión de pruebas:</strong>
+        los registros se guardan en este aparato y en tu Google Drive.
       </footer>
     </main>
 
@@ -1087,7 +1087,7 @@
            La muestra no envía correos sola (no hay servidor): el botón abre la app de correo
            del jefe con el destinatario, el asunto y el texto ya escritos. En la v1 real la
            invitación la recibe el empleado automáticamente al darlo de alta. */
-        var AVISO_INVITACION = "En la muestra el correo no se envía solo. En la versión real el empleado recibe la invitación automáticamente.";
+        var AVISO_INVITACION = "En esta versión de pruebas el correo no se envía solo. En la versión real el empleado recibe la invitación automáticamente.";
         function enviarInvitacion(emp) {
           if (!emp || !emp.correo) return;
           var asunto = "Invitación para fichar — Control horario";
@@ -1896,7 +1896,7 @@
           var m = (e && e.message) || "";
           if (m === "sin-gis") return "No se ha podido cargar el acceso de Google. Revisa la conexión a internet y recarga la página.";
           if (m.indexOf("access_denied") >= 0 || m.indexOf("idpiframe") >= 0 || m.indexOf("popup") >= 0) {
-            return "Google no ha permitido la entrada. Esta muestra está en modo de pruebas en Google: solo pueden entrar las cuentas que el jefe haya añadido como usuarias de prueba en Google Cloud. Si has cerrado la ventana de Google, pulsa el botón otra vez.";
+            return "Google no ha permitido la entrada. Esta web está en modo de pruebas en Google: solo pueden entrar las cuentas que el jefe haya añadido como usuarias de prueba en Google Cloud. Si has cerrado la ventana de Google, pulsa el botón otra vez.";
           }
           return "No se ha podido entrar con Google. Inténtalo otra vez.";
         }
@@ -2038,7 +2038,7 @@
             return copia;
           });
           return JSON.stringify({
-            app: "Control horario — muestra",
+            app: "Control horario",
             guardado: new Date().toISOString(),
             empresa: ajustes.empresa,
             empleados: empleados,
