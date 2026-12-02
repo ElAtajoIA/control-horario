@@ -1037,6 +1037,9 @@
     </main>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <script>
       (function () {
         "use strict";
@@ -1117,6 +1120,11 @@
         ["email", "carpetaId", "hojaId", "jsonId", "ultimoGuardado"].forEach(function (k) {
           if (typeof ajustes.google[k] !== "string") ajustes.google[k] = "";
         });
+        // Nube en vivo (Firebase): migración de los datos locales hecha una sola vez, y
+        // mapa de registros ya archivados en Drive (id de registro -> su última actualización
+        // archivada), para no guardar en Drive dos veces el mismo registro sin cambios.
+        if (typeof ajustes.nubeMigrado !== "boolean") ajustes.nubeMigrado = false;
+        if (!ajustes.google.archivados || typeof ajustes.google.archivados !== "object") ajustes.google.archivados = {};
         // Aspecto (skin): 6 es la de siempre y la que va por defecto. La elección se guarda
         // con los demás ajustes en este aparato y se aplica a toda la app al cargar.
         var SKINS_VALIDAS = { "1": true, "2": true, "5": true, "6": true, "7": true };
@@ -1155,6 +1163,13 @@
         function empleadoPorId(id) {
           for (var i = 0; i < ajustes.empleados.length; i++) if (ajustes.empleados[i].id === id) return ajustes.empleados[i];
           return null;
+        }
+        // ¿El empleado ya ha creado su PIN? En la nube el PIN vive solo como resumen SHA-256
+        // (pinHash + pinCreado) y nunca en claro; en local, como hasta ahora, vale emp.pin.
+        function pinCreadoDe(emp) {
+          if (!emp) return false;
+          if (typeof emp.pinCreado === "boolean") return emp.pinCreado;
+          return /^[0-9]{4}$/.test(emp.pin || "");
         }
 
         function hoyClave() {
@@ -1263,7 +1278,11 @@
           var ahora = Date.now();
           datos[id][clave].push({ tipo: tipo, t: ahora });
           guardarFichajes();
-          googleTrasFichaje();
+          // Con nube: el registro del día va a Firestore (o a la cola si no hay internet),
+          // y es el aparato del jefe el que lo archiva en Drive al verlo llegar.
+          // Sin nube: como hasta ahora, este aparato guarda en Drive si Google está conectado.
+          if (empresaActual) nubeEnviarRegistro(id, clave);
+          else googleTrasFichaje();
           var emp = empleadoPorId(id);
           var h = horaTexto(ahora);
           if (tipo === "entrada") mensaje = "✔ Entrada registrada a las " + h + ". Ya estás dentro, " + emp.nombre.split(" ")[0] + ".";
@@ -1319,7 +1338,7 @@
           }
 
           var puedeFichar = fichajeId === emp.id;
-          if (!cambiandoPin) pinModo = /^[0-9]{4}$/.test(emp.pin || "") ? "entrar" : "crear";
+          if (!cambiandoPin) pinModo = pinCreadoDe(emp) ? "entrar" : "crear";
           var mostrarPin = !puedeFichar || cambiandoPin;
           document.getElementById("fichar-pin").hidden = !mostrarPin;
           document.getElementById("fichar-zona").hidden = !puedeFichar || cambiandoPin;
@@ -1454,7 +1473,7 @@
               '<div>Puesto: <strong>' + esc(emp.puesto) + '</strong></div>' +
               '<div>Contrato: <strong>' + horasTexto(horasContratoDe(emp)) + ' al día</strong></div>' +
               '<div>Horario de hoy: <strong>' + (segsHoy.length ? resumenSegmentos(segsHoy) : "Sin horario") + '</strong></div>' +
-              '<div>PIN: <strong>' + (emp.pin ? "Creado por el empleado" : "Sin crear todavía") + '</strong></div>' +
+              '<div>PIN: <strong>' + (pinCreadoDe(emp) ? "Creado por el empleado" : "Sin crear todavía") + '</strong></div>' +
               '</div>' + registros;
             cont.appendChild(card);
           });
@@ -1471,7 +1490,7 @@
            La muestra no envía correos sola (no hay servidor): el botón abre la app de correo
            del jefe con el destinatario, el asunto y el texto ya escritos. En la v1 real la
            invitación la recibe el empleado automáticamente al darlo de alta. */
-        var AVISO_INVITACION = "En esta versión de pruebas el correo no se envía solo. En la versión real el empleado recibe la invitación automáticamente.";
+        var AVISO_INVITACION = "El correo no se envía solo: se abre tu app de correo con el texto y el enlace de tu empresa ya escritos. El empleado lo abre en su móvil, elige su nombre y crea su PIN.";
         function enviarInvitacion(emp) {
           if (!emp || !emp.correo) return;
           var asunto = "Invitación para fichar — Control horario";
@@ -1482,7 +1501,7 @@
           lineas.push("");
           lineas.push("Abre la app de control horario en tu móvil con el enlace que te ha pasado tu jefe, elige tu nombre y crea tu PIN de 4 cifras la primera vez que entres a fichar. Ese PIN lo eliges tú y solo lo sabes tú.");
           lineas.push("");
-          lineas.push("Abre la app aquí: " + window.location.href);
+          lineas.push("Abre la app aquí: " + (enlaceEmpresa() || window.location.href));
           lineas.push("");
           lineas.push("A partir de ahí, ficha con tu nombre y tu PIN cada vez que entres, hagas una pausa, vuelvas o salgas.");
           window.location.href = "mailto:" + encodeURIComponent(emp.correo) + "?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(lineas.join("\n"));
@@ -1565,10 +1584,10 @@
               '<div class="campo"><label>Correo</label><input type="email" data-campo="correo" value="' + esc(emp.correo) + '" autocomplete="off" /></div>' +
               '<div class="campo"><label>Horas de contrato al día</label><input type="number" data-campo="horas" min="0.5" max="16" step="0.5" inputmode="decimal" value="' + horasContratoDe(emp) + '" /></div>' +
               horarioHTML(emp) +
-              '<p class="pin-ayuda" style="margin:16px 0 12px;">PIN para fichar: <strong>' + (emp.pin ? "creado por el empleado (solo lo sabe él)" : "todavía sin crear; lo creará al entrar por primera vez") + '</strong></p>' +
+              '<p class="pin-ayuda" style="margin:16px 0 12px;">PIN para fichar: <strong>' + (pinCreadoDe(emp) ? "creado por el empleado (solo lo sabe él)" : "todavía sin crear; lo creará al entrar por primera vez") + '</strong></p>' +
               '<p class="form-error"></p>' +
               '<p class="form-ok' + (nota ? " visible" : "") + '">' + esc(nota) + '</p>' +
-              (emp.pin ? "" : bloqueInvitacionHTML(emp)) +
+              (pinCreadoDe(emp) ? "" : bloqueInvitacionHTML(emp)) +
               '<div class="form-botones">' +
               '<button type="button" class="btn-guardar">Guardar</button>' +
               '<button type="button" class="btn-reset-pin' + (resetArmadoId === emp.id ? " armado" : "") + '">' +
@@ -1670,12 +1689,13 @@
               emp.horasContrato = horasVal;
               emp.horario = horarioNuevo;
               guardarAjustes();
+              nubeGuardarEmpleado(emp);
               notasGuardado[emp.id] = "✔ Cambios guardados: ya se ven en la lista.";
               pintar();
             });
 
             btnReset.addEventListener("click", function () {
-              if (!emp.pin) {
+              if (!pinCreadoDe(emp)) {
                 notasGuardado[emp.id] = "Este empleado todavía no ha creado su PIN: lo creará la primera vez que entre a fichar.";
                 pintarEmpleadosAdmin();
                 return;
@@ -1691,7 +1711,10 @@
               resetArmadoId = null;
               // Resetear deja el PIN vacío: el empleado crea uno nuevo al entrar. El jefe nunca ve el PIN.
               emp.pin = "";
+              emp.pinHash = "";
+              emp.pinCreado = false;
               guardarAjustes();
+              nubeActualizarEmpleado(emp, { pinHash: "", pinCreado: false });
               if (fichajeId === emp.id) fichajeId = null;
               if (empleadoActual === emp.id) {
                 pinFicharTecleado = "";
@@ -1715,10 +1738,12 @@
               if (borrarArmadoTimer) clearTimeout(borrarArmadoTimer);
               borrarArmadoId = null;
               ajustes.empleados = ajustes.empleados.filter(function (e) { return e.id !== emp.id; });
+              var diasBorrados = datos[emp.id] ? Object.keys(datos[emp.id]) : [];
               delete datos[emp.id];
               delete notasGuardado[emp.id];
               guardarAjustes();
               guardarFichajes();
+              nubeBorrarEmpleado(emp, diasBorrados);
               if (empleadoActual === emp.id) empleadoActual = null;
               if (fichajeId === emp.id) fichajeId = null;
               cambiandoPin = false;
@@ -1771,7 +1796,7 @@
           document.getElementById("btn-quitar-logo").style.display = (logoMostrar || ajustes.empresa.logo) ? "" : "none";
         }
 
-        function pintar() { pintarPortadaEmpresa(); pintarEmpleado(); if (desbloqueado) pintarAdmin(); }
+        function pintar() { pintarQR(); pintarPortadaEmpresa(); pintarEmpleado(); if (desbloqueado) pintarAdmin(); }
 
         /* ---------- Vistas y puerta con PIN ---------- */
         function mostrarVista(cual) {
@@ -1952,8 +1977,9 @@
           if (pinFicharTecleado.length < 4) return;
           var entrada = pinFicharTecleado;
           pinFicharTecleado = "";
+          pintarPinFichar();
           var emp = empleadoPorId(empleadoActual);
-          if (!emp) { pintarPinFichar(); return; }
+          if (!emp) return;
           function fallo(textoError) {
             pintarPinFichar();
             pintarTextosPinFichar(emp);
@@ -1969,14 +1995,15 @@
               return;
             }
             if (entrada === pinTemporal) {
-              emp.pin = entrada;
-              guardarAjustes();
+              var pinNuevoCrear = entrada;
               pinTemporal = "";
               pinPasoCrear = 1;
-              pinModo = "entrar";
-              fichajeId = emp.id;
-              mensaje = "✔ Tu PIN ya está creado. A partir de ahora ficha con él.";
-              pintar();
+              fijarPinEmpleado(emp, pinNuevoCrear).then(function () {
+                pinModo = "entrar";
+                fichajeId = emp.id;
+                mensaje = "✔ Tu PIN ya está creado. A partir de ahora ficha con él.";
+                pintar();
+              });
             } else {
               pinTemporal = "";
               pinPasoCrear = 1;
@@ -1986,13 +2013,15 @@
           }
           if (pinModo === "cambiar") {
             if (pinPasoCambiar === "actual") {
-              if (entrada === emp.pin) {
-                pinPasoCambiar = "nuevo1";
-                pintarPinFichar();
-                pintarTextosPinFichar(emp);
-              } else {
-                fallo("Ese no es tu PIN actual. Inténtalo de nuevo.");
-              }
+              pinCorrectoDe(emp, entrada).then(function (ok) {
+                if (ok) {
+                  pinPasoCambiar = "nuevo1";
+                  pintarPinFichar();
+                  pintarTextosPinFichar(emp);
+                } else {
+                  fallo("Ese no es tu PIN actual. Inténtalo de nuevo.");
+                }
+              });
               return;
             }
             if (pinPasoCambiar === "nuevo1") {
@@ -2003,14 +2032,15 @@
               return;
             }
             if (entrada === pinTemporal) {
-              emp.pin = entrada;
-              guardarAjustes();
+              var pinNuevoCambiar = entrada;
               pinTemporal = "";
               pinPasoCambiar = "actual";
-              pinModo = "entrar";
-              cambiandoPin = false;
-              mensaje = "✔ Tu PIN ha cambiado. La próxima vez ficha con el PIN nuevo.";
-              pintar();
+              fijarPinEmpleado(emp, pinNuevoCambiar).then(function () {
+                pinModo = "entrar";
+                cambiandoPin = false;
+                mensaje = "✔ Tu PIN ha cambiado. La próxima vez ficha con el PIN nuevo.";
+                pintar();
+              });
             } else {
               pinTemporal = "";
               pinPasoCambiar = "nuevo1";
@@ -2019,13 +2049,15 @@
             return;
           }
           // Modo entrar: el PIN ya existe y solo lo conoce el empleado.
-          if (entrada === emp.pin) {
-            fichajeId = emp.id;
-            pintarPinFichar();
-            pintar();
-          } else {
-            fallo("PIN incorrecto, inténtalo de nuevo");
-          }
+          pinCorrectoDe(emp, entrada).then(function (ok) {
+            if (ok) {
+              fichajeId = emp.id;
+              pintarPinFichar();
+              pintar();
+            } else {
+              fallo("PIN incorrecto, inténtalo de nuevo");
+            }
+          });
         }
         var teclasFichar = document.getElementById("teclado-fichar").querySelectorAll("[data-fdigito]");
         for (var f = 0; f < teclasFichar.length; f++) {
@@ -2154,9 +2186,10 @@
           }
           // Sin PIN: lo crea el propio empleado la primera vez que entra a fichar.
           // Sin horario: se pone después en su tarjeta, si lo tiene.
-          var nuevo = { id: "emp" + Date.now(), nombre: nombre, puesto: puesto, correo: correo, pin: "", horasContrato: horasNuevo, horario: {} };
+          var nuevo = { id: "emp" + Date.now(), nombre: nombre, puesto: puesto, correo: correo, pin: "", pinHash: "", pinCreado: false, horasContrato: horasNuevo, horario: {} };
           ajustes.empleados.push(nuevo);
           guardarAjustes();
+          nubeAnadirEmpleado(nuevo);
           notasGuardado[nuevo.id] = "✔ Empleado añadido y guardado.";
           document.getElementById("nuevo-nombre").value = "";
           document.getElementById("nuevo-puesto").value = "";
@@ -2240,6 +2273,7 @@
             errorEl.className = "form-error visible";
             return;
           }
+          nubeGuardarNombreEmpresa(ajustes.empresa.nombre);
           okEl.textContent = "✔ Empresa guardada: ya se ve en la portada de Fichar.";
           okEl.className = "form-ok visible";
           pintar();
@@ -2310,6 +2344,9 @@
                   if (resp && resp.access_token) {
                     googleToken = resp.access_token;
                     googleTokenExpira = Date.now() + (parseInt(resp.expires_in, 10) || 3600) * 1000;
+                    // La misma entrada de Google abre también la sesión de la nube (Firebase):
+                    // así el jefe ve sus datos en vivo en cualquier aparato con la misma cuenta.
+                    nubeEntrarConTokenGoogle(resp.access_token);
                     if (res) res();
                   } else if (rej) {
                     rej(new Error((resp && resp.error) || "sin-token"));
@@ -2477,8 +2514,9 @@
         function contenidoJSONGoogle() {
           var empleados = ajustes.empleados.map(function (emp) {
             var copia = {};
-            Object.keys(emp).forEach(function (k) { if (k !== "pin") copia[k] = emp[k]; });
-            copia.pinCreado = !!emp.pin;
+            // Ni el PIN ni su resumen salen de la app: la copia de Drive solo dice si está creado.
+            Object.keys(emp).forEach(function (k) { if (k !== "pin" && k !== "pinHash") copia[k] = emp[k]; });
+            copia.pinCreado = pinCreadoDe(emp);
             return copia;
           });
           return JSON.stringify({
@@ -2592,6 +2630,7 @@
           }
           googleToken = null;
           googleTokenExpira = 0;
+          nubeSalir();
           // Desconectar desregistra al jefe en este aparato: la próxima vez que pulse
           // la rueda dentada se le pedirá entrar con Google otra vez, antes del PIN.
           ajustes.google.email = "";
@@ -2880,8 +2919,25 @@
           return { matrizDe: matrizDe, svgDe: svgDe };
         })();
 
-        /* El QR del local se dibuja al cargar y queda siempre visible */
-        document.getElementById("qr-local").innerHTML = QRGen.svgDe("FICHAR-LOCAL-DEMO", 220);
+        /* El QR del local codifica el enlace de la empresa (?empresa=…): quien lo escanea
+           con su móvil abre la app ya dentro de su empresa. Si en este aparato aún no se
+           conoce ninguna empresa, se dice en palabras claras qué hay que hacer. */
+        var qrTextoPintado = null;
+        function pintarQR() {
+          var enlace = enlaceEmpresa();
+          var claveQr = enlace || "(sin-empresa)";
+          if (claveQr === qrTextoPintado) return;
+          qrTextoPintado = claveQr;
+          var cont = document.getElementById("qr-local");
+          if (!enlace) {
+            cont.innerHTML = '<p class="pin-ayuda" style="text-align:left;max-width:46ch;margin:0 auto;">Para crear el QR de este local, primero entra como jefe: pulsa la rueda dentada de arriba y entra con tu cuenta de Google. En cuanto entres, aquí saldrá el QR con el enlace de tu empresa, listo para enseñar o imprimir.</p>';
+            return;
+          }
+          var svg = QRGen.svgDe(enlace, 220);
+          if (svg) { cont.innerHTML = svg; return; }
+          // Enlace demasiado largo para el generador de QR: se enseña escrito, para copiarlo.
+          cont.innerHTML = '<p class="pin-ayuda" style="text-align:left;max-width:46ch;margin:0 auto;">El enlace de tu empresa es este (el QR no cabe en esta pantalla):<br /><strong style="word-break:break-all;">' + esc(enlace) + "</strong></p>";
+        }
 
         /* ---------- Escanear con la cámara de verdad ---------- */
         var scanStream = null, scanTimer = null, scanDetector = null, scanCanvas = null, scanOcupado = false, ultimoAjeno = "";
@@ -2907,9 +2963,22 @@
           if (panel) panel.hidden = true;
         }
         function valorLeido(valor) {
-          if (valor === "FICHAR-LOCAL-DEMO") {
+          var empresaLeida = null;
+          if (valor && valor.indexOf("empresa=") >= 0) {
+            try { empresaLeida = new URL(valor).searchParams.get("empresa"); } catch (e) {
+              var mEmp = /[?&]empresa=([^&#]+)/.exec(valor);
+              if (mEmp) empresaLeida = decodeURIComponent(mEmp[1]);
+            }
+          }
+          if (empresaLeida) {
             pararCamara();
             errorScan("");
+            if (empresaLeida !== empresaRecordada) {
+              // QR de otra empresa (o la primera vez): este aparato queda en esa empresa y recarga con su enlace.
+              try { localStorage.setItem(CLAVE_EMPRESA_NUBE, empresaLeida); } catch (e) {}
+              window.location.search = "?empresa=" + encodeURIComponent(empresaLeida);
+              return;
+            }
             mostrarHecho("✔ QR leído. Ahora elige tu nombre y escribe tu PIN.");
             try { document.getElementById("sel-empleado").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
           } else if (valor && valor !== ultimoAjeno) {
@@ -3236,8 +3305,369 @@
           }
         }, 1000);
         setInterval(pintar, 30000);
+        /* ================= Nube en vivo (Firebase) =================
+           Los datos viven en Firestore, en companies/{uid del jefe}: el documento de la
+           empresa (su nombre) y las subcolecciones employees y records. El jefe entra con
+           Google (la misma entrada de la rueda dentada da también la sesión de la nube) y
+           ve llegar los fichajes al momento; el empleado abre el enlace ?empresa={uid},
+           entra anónimo, elige su nombre y ficha con su PIN, que en la nube se guarda solo
+           como resumen SHA-256, nunca en claro. Sin sesión de Google ni enlace de empresa,
+           la app sigue funcionando solo en este aparato, como hasta ahora. */
+        var firebaseConfig = { apiKey: "AIzaSyCN_4oe7PT4326tb0biNjzoS7T76buMjDY", authDomain: "control-horario-516520.firebaseapp.com", projectId: "control-horario-516520", storageBucket: "control-horario-516520.firebasestorage.app", messagingSenderId: "704836709347", appId: "1:704836709347:web:1a2797e4630749c7788ed6" };
+        var CLAVE_EMPRESA_NUBE = "control-horario-empresa-v1";
+        var CLAVE_COLA_NUBE = "control-horario-cola-v1";
+        var fbAuth = null, fbDb = null, fbUsuario = null;
+        var empresaActual = null;   // empresa activa en este aparato (uid del jefe)
+        var modoJefeNube = false;
+        var nubeSubs = [];
+        var nubeIniciada = false;
+        var anonIntentado = false;
+        var empresaRecordada = "";
+        try { empresaRecordada = localStorage.getItem(CLAVE_EMPRESA_NUBE) || ""; } catch (e) {}
+        // El enlace de invitación manda: ?empresa={uid del jefe} se recuerda en este aparato.
+        try {
+          var empUrlNube = new URLSearchParams(window.location.search).get("empresa");
+          if (empUrlNube) {
+            empresaRecordada = empUrlNube;
+            try { localStorage.setItem(CLAVE_EMPRESA_NUBE, empUrlNube); } catch (e) {}
+          }
+        } catch (e) {}
+
+        function enlaceEmpresa() {
+          var id = empresaActual || empresaRecordada || "";
+          if (!id) return null;
+          return window.location.href.split(/[?#]/)[0] + "?empresa=" + encodeURIComponent(id);
+        }
+
+        /* ---------- PIN en la nube: solo el resumen SHA-256 ---------- */
+        function resumenSimplePin(texto) {
+          // Solo para contextos sin crypto.subtle (p. ej. abrir el archivo en local).
+          var h = 0x811c9dc5, s = String(texto);
+          for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+          return "local" + (h >>> 0).toString(16) + "-" + s.length;
+        }
+        function sha256Hex(texto) {
+          if (window.crypto && crypto.subtle && crypto.subtle.digest) {
+            return crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(texto))).then(function (buf) {
+              var bytes = new Uint8Array(buf), hex = "";
+              for (var i = 0; i < bytes.length; i++) hex += ("0" + bytes[i].toString(16)).slice(-2);
+              return hex;
+            }).catch(function () { return resumenSimplePin(texto); });
+          }
+          return Promise.resolve(resumenSimplePin(texto));
+        }
+        function pinCorrectoDe(emp, pin) {
+          if (empresaActual) {
+            return sha256Hex(pin).then(function (h) { return !!emp.pinHash && h === emp.pinHash; });
+          }
+          return Promise.resolve(pin === emp.pin);
+        }
+        function fijarPinEmpleado(emp, pin) {
+          if (empresaActual) {
+            return sha256Hex(pin).then(function (h) {
+              emp.pin = "";
+              emp.pinHash = h;
+              emp.pinCreado = true;
+              guardarAjustes();
+              nubeActualizarEmpleado(emp, { pinHash: h, pinCreado: true });
+            });
+          }
+          emp.pin = pin;
+          emp.pinCreado = true;
+          guardarAjustes();
+          return Promise.resolve();
+        }
+
+        /* ---------- Referencias y documentos de Firestore ---------- */
+        function refEmpresa(id) { return fbDb.collection("companies").doc(id); }
+        function refEmpleados(id) { return refEmpresa(id).collection("employees"); }
+        function refRegistros(id) { return refEmpresa(id).collection("records"); }
+        function idRegistroDe(empId, fecha) { return empId + "_" + fecha; }
+        // Un registro por empleado y día: fecha, entrada, pausas, salida y horas trabajadas,
+        // más la lista de eventos con la hora real de cada toque, que es lo que pinta la app.
+        function docRegistroDe(empId, fecha) {
+          var emp = empleadoPorId(empId);
+          var eventos = ((datos[empId] && datos[empId][fecha]) || []).slice().sort(function (a, b) { return a.t - b.t; });
+          var entrada = 0, salida = 0, pausas = [], pausaDesde = null;
+          eventos.forEach(function (e) {
+            if (e.tipo === "entrada" && !entrada) entrada = e.t;
+            if (e.tipo === "salida") salida = e.t;
+            if (e.tipo === "pausa") pausaDesde = e.t;
+            if (e.tipo === "volver" && pausaDesde !== null) { pausas.push({ desde: pausaDesde, hasta: e.t }); pausaDesde = null; }
+          });
+          if (pausaDesde !== null) pausas.push({ desde: pausaDesde, hasta: 0 });
+          var hasta = fecha === hoyClave() ? Date.now() : new Date(fecha + "T23:59:59").getTime();
+          return {
+            fecha: fecha,
+            empleadoId: empId,
+            empleadoNombre: emp ? emp.nombre : "",
+            entrada: entrada,
+            pausas: pausas,
+            salida: salida,
+            horasTrabajadasMs: trabajadoMs(eventos, hasta),
+            eventos: eventos,
+            actualizado: Date.now()
+          };
+        }
+
+        /* ---------- Cola de fichajes sin conexión ----------
+           Si el móvil no tiene internet al fichar, el registro del día (con la hora real
+           del toque) queda en esta cola y se envía a Firestore en cuanto vuelve internet. */
+        var colaNube = (function () {
+          try { var c = JSON.parse(localStorage.getItem(CLAVE_COLA_NUBE) || "[]"); return Array.isArray(c) ? c : []; } catch (e) { return []; }
+        })();
+        function guardarColaNube() {
+          try { localStorage.setItem(CLAVE_COLA_NUBE, JSON.stringify(colaNube)); } catch (e) {}
+        }
+        function nubeEnviarRegistro(empId, fecha) {
+          if (!empresaActual) return;
+          var item = { empresa: empresaActual, recordId: idRegistroDe(empId, fecha), empId: empId, fecha: fecha, doc: docRegistroDe(empId, fecha) };
+          colaNube = colaNube.filter(function (x) { return !(x.recordId === item.recordId && x.empresa === item.empresa); });
+          colaNube.push(item);
+          guardarColaNube();
+          vaciarColaNube();
+        }
+        function vaciarColaNube() {
+          if (!fbDb || !fbUsuario || !empresaActual) return;
+          if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+          colaNube.slice().forEach(function (item) {
+            if (item.empresa !== empresaActual) return;
+            refRegistros(item.empresa).doc(item.recordId).set(item.doc, { merge: true }).then(function () {
+              colaNube = colaNube.filter(function (x) {
+                return !(x.recordId === item.recordId && x.empresa === item.empresa && x.doc.actualizado === item.doc.actualizado);
+              });
+              guardarColaNube();
+            }).catch(function () {});
+          });
+        }
+
+        /* ---------- Escrituras del jefe en la nube ---------- */
+        function datosEmpleadoNube(emp) {
+          return {
+            nombre: emp.nombre || "",
+            puesto: emp.puesto || "",
+            correo: emp.correo || "",
+            horasContrato: horasContratoDe(emp),
+            horario: emp.horario || {},
+            pinHash: emp.pinHash || "",
+            pinCreado: pinCreadoDe(emp)
+          };
+        }
+        function nubeAnadirEmpleado(emp) {
+          if (!fbDb || !modoJefeNube || !empresaActual) return;
+          refEmpleados(empresaActual).doc(emp.id).set(datosEmpleadoNube(emp)).catch(function () {});
+        }
+        function nubeGuardarEmpleado(emp) {
+          if (!fbDb || !modoJefeNube || !empresaActual) return;
+          refEmpleados(empresaActual).doc(emp.id).set(datosEmpleadoNube(emp), { merge: true }).catch(function () {});
+        }
+        function nubeActualizarEmpleado(emp, campos) {
+          if (!fbDb || !empresaActual) return;
+          refEmpleados(empresaActual).doc(emp.id).update(campos).catch(function () {});
+        }
+        function nubeBorrarEmpleado(emp, dias) {
+          if (!fbDb || !modoJefeNube || !empresaActual) return;
+          refEmpleados(empresaActual).doc(emp.id).delete().catch(function () {});
+          (dias || []).forEach(function (fecha) {
+            var rid = idRegistroDe(emp.id, fecha);
+            refRegistros(empresaActual).doc(rid).delete().catch(function () {});
+            delete ajustes.google.archivados[rid];
+          });
+          guardarAjustes();
+        }
+        function nubeGuardarNombreEmpresa(nombre) {
+          if (!fbDb || !modoJefeNube || !empresaActual) return;
+          refEmpresa(empresaActual).set({ nombre: nombre || "" }, { merge: true }).catch(function () {});
+        }
+
+        /* ---------- Espejos locales: lo que llega de la nube manda ---------- */
+        function aplicarEmpleadosNube(snap) {
+          var lista = [];
+          snap.forEach(function (d) {
+            var e = d.data() || {};
+            lista.push({
+              id: d.id,
+              nombre: e.nombre || "",
+              puesto: e.puesto || "",
+              correo: e.correo || "",
+              pin: "",
+              pinHash: e.pinHash || "",
+              pinCreado: !!e.pinCreado,
+              horasContrato: (typeof e.horasContrato === "number" ? e.horasContrato : 8),
+              horario: e.horario || {}
+            });
+          });
+          lista.sort(function (a, b) { return a.nombre < b.nombre ? -1 : (a.nombre > b.nombre ? 1 : 0); });
+          ajustes.empleados = lista;
+          if (empleadoActual && !empleadoPorId(empleadoActual)) { empleadoActual = null; fichajeId = null; }
+          guardarAjustes();
+          pintar();
+        }
+        function aplicarRegistrosNube(snap) {
+          var nuevo = {};
+          var ids = {};
+          snap.forEach(function (d) {
+            var r = d.data() || {};
+            if (!r.empleadoId || !r.fecha) return;
+            if (!nuevo[r.empleadoId]) nuevo[r.empleadoId] = {};
+            nuevo[r.empleadoId][r.fecha] = (r.eventos || []).slice().sort(function (a, b) { return a.t - b.t; });
+            ids[d.id] = r.actualizado || 0;
+          });
+          // Lo que sigue en la cola (fichado sin internet) manda sobre la copia de la nube.
+          colaNube.forEach(function (item) {
+            if (item.empresa !== empresaActual) return;
+            if (!nuevo[item.empId]) nuevo[item.empId] = {};
+            nuevo[item.empId][item.fecha] = (item.doc.eventos || []).slice();
+          });
+          datos = nuevo;
+          guardarFichajes();
+          pintar();
+          archivoDriveDesdeNube(ids);
+        }
+        /* El archivo en Drive lo escribe solo el aparato del jefe: cuando la nube le trae
+           registros nuevos o cambiados (por su id, sin duplicar), los guarda en la hoja
+           «Control horario - Registros» y en la copia JSON, como hasta ahora. */
+        function archivoDriveDesdeNube(ids) {
+          if (!modoJefeNube) return;
+          var hayNuevos = false;
+          Object.keys(ids).forEach(function (id) { if (ajustes.google.archivados[id] !== ids[id]) hayNuevos = true; });
+          if (!hayNuevos) return;
+          var marcar = function () {
+            Object.keys(ids).forEach(function (id) { ajustes.google.archivados[id] = ids[id]; });
+            guardarAjustes();
+          };
+          if (googleToken && Date.now() < googleTokenExpira - 60000) {
+            guardarEnDrive().then(function (ok) { if (ok) marcar(); });
+            return;
+          }
+          if (!googleRegistrado() || googleIntentoSesion) return;
+          googleIntentoSesion = true;
+          asegurarTokenGoogle(true).then(function () { return guardarEnDrive(); }).then(function (ok) { if (ok) marcar(); }).catch(function () {});
+        }
+
+        /* ---------- Suscripciones en vivo según el modo ---------- */
+        function soltarSubsNube() {
+          nubeSubs.forEach(function (u) { try { u(); } catch (e) {} });
+          nubeSubs = [];
+        }
+        function suscribirJefe(uid) {
+          soltarSubsNube();
+          nubeSubs.push(refEmpleados(uid).onSnapshot(aplicarEmpleadosNube, function () {}));
+          nubeSubs.push(refRegistros(uid).onSnapshot(aplicarRegistrosNube, function () {}));
+          nubeSubs.push(refEmpresa(uid).onSnapshot(function (doc) {
+            if (!doc.exists) return;
+            var nombre = (doc.data() || {}).nombre || "";
+            if (nombre !== (ajustes.empresa.nombre || "")) {
+              ajustes.empresa.nombre = nombre;
+              guardarAjustes();
+              pintar();
+            }
+          }, function () {}));
+          vaciarColaNube();
+        }
+        function suscribirEmpleado(empresaId) {
+          soltarSubsNube();
+          nubeSubs.push(refEmpleados(empresaId).onSnapshot(aplicarEmpleadosNube, function () {}));
+          vaciarColaNube();
+        }
+        /* Primera entrada del jefe: si la empresa de la nube está vacía y este aparato ya
+           tiene empleados y fichajes locales, se suben una sola vez para no perder nada.
+           Los PIN locales se suben solo como resumen SHA-256. */
+        function migrarLocalANube(uid) {
+          if (ajustes.nubeMigrado) { suscribirJefe(uid); return; }
+          refEmpleados(uid).get().then(function (snap) {
+            var subidas = [];
+            if (snap.empty && ajustes.empleados.length) {
+              ajustes.empleados.forEach(function (emp) {
+                var creado = pinCreadoDe(emp);
+                subidas.push((creado ? sha256Hex(emp.pin || "") : Promise.resolve("")).then(function (h) {
+                  var datosEmp = datosEmpleadoNube(emp);
+                  datosEmp.pinHash = h;
+                  datosEmp.pinCreado = creado;
+                  return refEmpleados(uid).doc(emp.id).set(datosEmp);
+                }));
+              });
+              Object.keys(datos).forEach(function (empId) {
+                Object.keys(datos[empId]).forEach(function (fecha) {
+                  subidas.push(refRegistros(uid).doc(idRegistroDe(empId, fecha)).set(docRegistroDe(empId, fecha), { merge: true }));
+                });
+              });
+            }
+            subidas.push(refEmpresa(uid).set({ nombre: ajustes.empresa.nombre || "" }, { merge: true }));
+            return Promise.all(subidas);
+          }).then(function () {
+            ajustes.nubeMigrado = true;
+            guardarAjustes();
+          }).catch(function () {}).then(function () {
+            suscribirJefe(uid);
+          });
+        }
+        function activarJefeNube(user) {
+          if (empresaActual === user.uid && modoJefeNube) { vaciarColaNube(); return; }
+          empresaActual = user.uid;
+          modoJefeNube = true;
+          qrTextoPintado = null;
+          pintarQR();
+          migrarLocalANube(user.uid);
+        }
+        function activarEmpleadoNube() {
+          if (!empresaRecordada) return;
+          if (empresaActual === empresaRecordada && !modoJefeNube) { vaciarColaNube(); return; }
+          empresaActual = empresaRecordada;
+          modoJefeNube = false;
+          qrTextoPintado = null;
+          pintarQR();
+          suscribirEmpleado(empresaRecordada);
+        }
+
+        /* ---------- Entrada y salida de la nube ---------- */
+        // La entrada con Google de la rueda dentada da también la sesión de Firebase.
+        function nubeEntrarConTokenGoogle(token) {
+          if (!fbAuth || typeof window.firebase === "undefined") return;
+          var u = fbAuth.currentUser;
+          if (u && !u.isAnonymous) return;
+          try {
+            var cred = firebase.auth.GoogleAuthProvider.credential(null, token);
+            fbAuth.signInWithCredential(cred).catch(function () {});
+          } catch (e) {}
+        }
+        function nubeSalir() {
+          if (fbAuth) { try { fbAuth.signOut().catch(function () {}); } catch (e) {} }
+        }
+        function iniciarNube() {
+          pintarQR();
+          if (nubeIniciada) return;
+          nubeIniciada = true;
+          window.addEventListener("online", vaciarColaNube);
+          if (window.location.protocol === "file:") return;
+          if (typeof window.firebase === "undefined" || !firebase.initializeApp) return;
+          try {
+            firebase.initializeApp(firebaseConfig);
+            fbAuth = firebase.auth();
+            fbDb = firebase.firestore();
+          } catch (e) { fbAuth = null; fbDb = null; return; }
+          fbAuth.onAuthStateChanged(function (user) {
+            fbUsuario = user || null;
+            if (user && !user.isAnonymous) { activarJefeNube(user); return; }
+            if (user && user.isAnonymous) { activarEmpleadoNube(); return; }
+            // Sin sesión: se sueltan las suscripciones y, si este aparato llegó por el
+            // enlace de una empresa, se entra anónimo como empleado de esa empresa.
+            soltarSubsNube();
+            empresaActual = null;
+            modoJefeNube = false;
+            qrTextoPintado = null;
+            pintarQR();
+            pintar();
+            if (empresaRecordada && !anonIntentado) {
+              anonIntentado = true;
+              fbAuth.signInAnonymously().catch(function () {});
+            }
+          });
+        }
+
         pintar();
         iniciarGoogle();
+        iniciarNube();
       })();
     </script>
   </body>
