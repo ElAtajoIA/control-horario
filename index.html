@@ -217,6 +217,19 @@
         border-radius: 0; font-size: 18px; font-weight: 500;
       }
 
+      /* ===== Puerta de Google antes del PIN de Administración ===== */
+      .google-tarjeta { max-width: 560px; margin: 0 auto; }
+      .google-tarjeta .pin-texto { text-align: center; }
+      .google-tarjeta .pin-ayuda { text-align: center; }
+      .google-mensaje {
+        display: none; margin: 18px auto 0; max-width: 520px;
+        background: var(--bg-soft); color: var(--ink);
+        padding: 14px 18px; font-size: 18px; font-weight: 500; text-align: center;
+      }
+      .google-mensaje.visible { display: block; }
+      .google-tarjeta .fichar { margin-top: 22px; text-align: center; align-items: center; }
+      .google-tarjeta .btn-volver-fichar { margin-top: 14px; }
+
       /* ===== Administración ===== */
       .aviso-pin {
         background: var(--bg); color: var(--ink);
@@ -516,6 +529,19 @@
         </div>
       </section>
 
+      <!-- ============ PUERTA DE GOOGLE (antes del PIN) ============ -->
+      <section id="vista-google" aria-label="Entrar con Google para administración" hidden>
+        <h2 class="paso">Administración: entra con Google</h2>
+        <div class="tarjeta google-tarjeta">
+          <p class="pin-texto">Primero entra con tu cuenta de Google</p>
+          <p class="pin-ayuda">Es la cuenta del jefe o la de la empresa. Solo se pide la primera vez en este aparato: después la rueda dentada irá directa al PIN, sin volver a pedirte Google. Los empleados no necesitan Google: fichan con su nombre y su PIN.</p>
+          <p class="google-mensaje" id="google-puerta-mensaje" role="status"></p>
+          <button type="button" class="fichar entrar" id="btn-google-puerta">Entrar con Google<small>Con tu cuenta de Google, la del jefe o la de la empresa</small></button>
+          <p class="pin-error" id="google-puerta-error" role="alert"></p>
+          <button type="button" class="btn-volver-fichar" id="btn-google-puerta-volver">Volver a Fichar</button>
+        </div>
+      </section>
+
       <!-- ============ VISTA ADMINISTRACIÓN ============ -->
       <section id="vista-admin" aria-label="Vista de administración" hidden>
 
@@ -654,14 +680,6 @@
         <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-google"><span>Google Drive</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
         <div class="cuerpo-plegable" id="cuerpo-google" hidden>
         <div class="tarjeta" style="margin-top:0;">
-          <p class="pin-ayuda" style="margin-bottom:16px;">Si entras con tu cuenta de Google, los fichajes se guardan también en tu Google Drive: una carpeta «Control horario» con la hoja «Control horario - Registros» y una copia de seguridad. Los datos de este aparato siguen siendo los que mandan; Drive es la copia de archivo que puedes abrir cuando quieras. Solo entra el jefe: los empleados fichan con su nombre y su PIN, sin Google.</p>
-          <div id="google-archivo" hidden>
-            <p class="pin-ayuda">Estás viendo esta página desde un archivo descargado en este aparato, y así Google no puede entrar. Para usar Google Drive, ábrela desde su enlace web.</p>
-          </div>
-          <div id="google-desconectado">
-            <p class="pin-ayuda" id="google-ultima" style="margin-bottom:14px;" hidden></p>
-            <button type="button" class="fichar entrar" id="btn-google-entrar">Entrar con Google<small>Con tu cuenta de Google, la del jefe o la de la empresa</small></button>
-          </div>
           <div id="google-conectado" hidden>
             <p class="reg-info">Conectado como <strong id="google-email"></strong></p>
             <div class="acciones">
@@ -1394,6 +1412,7 @@
           if (cual === "admin" && !desbloqueado) cual = "pin";
           document.getElementById("vista-empleado").hidden = cual !== "empleado";
           document.getElementById("vista-pin").hidden = cual !== "pin";
+          document.getElementById("vista-google").hidden = cual !== "google";
           document.getElementById("vista-admin").hidden = cual !== "admin";
           document.getElementById("tab-empleado").setAttribute("aria-selected", cual === "empleado" ? "true" : "false");
           document.getElementById("tab-admin").setAttribute("aria-selected", cual === "empleado" ? "false" : "true");
@@ -1440,8 +1459,75 @@
           })(cabPlegables[cp]);
         }
 
+        /* ---------- Puerta de Google de la rueda dentada ----------
+           La primera vez (jefe aún no conectado con Google en este aparato) la rueda
+           dentada pide entrar con Google y solo después pasa al PIN. Una vez registrado,
+           el correo queda guardado en este aparato y la rueda va directa al PIN: la
+           sesión de Google se renueva en silencio al cargar la página y al pulsar la
+           rueda. Solo si la sesión ha caducado y la renovación silenciosa falla se
+           vuelve a pedir Google, explicando por qué. Al pulsar «Desconectar» en la
+           sección Google Drive el jefe queda desregistrado y la rueda vuelve a pedirlo. */
+        function googleRegistrado() {
+          return !!(ajustes.google && ajustes.google.email);
+        }
+        function mostrarPuertaGoogle(mensaje) {
+          var msg = document.getElementById("google-puerta-mensaje");
+          msg.textContent = mensaje || "";
+          msg.className = "google-mensaje" + (mensaje ? " visible" : "");
+          var errEl = document.getElementById("google-puerta-error");
+          errEl.textContent = "";
+          errEl.className = "pin-error";
+          mostrarVista("google");
+        }
+        function esperarGISGoogle() {
+          return new Promise(function (resolve) {
+            var intentos = 0;
+            (function comprobar() {
+              if (window.google && google.accounts && google.accounts.oauth2) { resolve(true); return; }
+              intentos++;
+              if (intentos > 16) { resolve(false); return; }
+              setTimeout(comprobar, 300);
+            })();
+          });
+        }
+        function intentarEntrarAdmin() {
+          if (window.location.protocol === "file:") { mostrarVista("admin"); return; }
+          if (googleToken && Date.now() < googleTokenExpira - 60000) { mostrarVista("admin"); return; }
+          if (!googleRegistrado()) { desbloqueado = false; mostrarPuertaGoogle(""); return; }
+          // Ya registrado, pero sin sesión viva en esta visita: renovar en silencio.
+          esperarGISGoogle().then(function (listo) {
+            if (!listo) {
+              desbloqueado = false;
+              mostrarPuertaGoogle("No se ha podido renovar tu sesión de Google. Entra otra vez con tu cuenta para continuar.");
+              return;
+            }
+            asegurarTokenGoogle(true).then(function () {
+              return trasEntrarGoogle();
+            }).then(function () {
+              mostrarVista("admin");
+            }).catch(function () {
+              desbloqueado = false;
+              mostrarPuertaGoogle("Tu sesión de Google ha caducado y no se ha podido renovar sola. Entra otra vez con tu cuenta de Google para seguir: solo te lo pedirá esta vez.");
+            });
+          });
+        }
+        document.getElementById("btn-google-puerta").addEventListener("click", function () {
+          var errEl = document.getElementById("google-puerta-error");
+          errEl.textContent = "";
+          errEl.className = "pin-error";
+          asegurarTokenGoogle(false).then(function () {
+            return trasEntrarGoogle();
+          }).then(function () {
+            mostrarVista("admin");
+          }).catch(function (e) {
+            errEl.textContent = mensajeErrorEntradaGoogle(e);
+            errEl.className = "pin-error visible";
+          });
+        });
+        document.getElementById("btn-google-puerta-volver").addEventListener("click", function () { mostrarVista("empleado"); });
+
         document.getElementById("tab-empleado").addEventListener("click", function () { mostrarVista("empleado"); });
-        document.getElementById("tab-admin").addEventListener("click", function () { mostrarVista("admin"); });
+        document.getElementById("tab-admin").addEventListener("click", function () { intentarEntrarAdmin(); });
         document.getElementById("btn-volver-fichar").addEventListener("click", function () {
           pinTecleado = "";
           pintarPin();
@@ -1825,21 +1911,12 @@
         var googleErrorTexto = "";
 
         function pintarGoogle() {
-          var bloqueFuera = document.getElementById("google-desconectado");
-          if (!bloqueFuera) return;
+          var bloqueConectado = document.getElementById("google-conectado");
+          if (!bloqueConectado) return;
           var esArchivo = window.location.protocol === "file:";
           var conectado = !!googleToken && !esArchivo;
-          document.getElementById("google-archivo").hidden = !esArchivo;
-          bloqueFuera.hidden = esArchivo || conectado;
-          document.getElementById("google-conectado").hidden = !conectado;
+          bloqueConectado.hidden = !conectado;
           if (conectado) document.getElementById("google-email").textContent = ajustes.google.email || "";
-          var ultima = document.getElementById("google-ultima");
-          if (!conectado && !esArchivo && ajustes.google.email) {
-            ultima.hidden = false;
-            ultima.textContent = "Última cuenta usada en este aparato: " + ajustes.google.email + ". Pulsa «Entrar con Google» para volver a conectar.";
-          } else {
-            ultima.hidden = true;
-          }
           var textoOk = googleOkTexto;
           if (!textoOk && ajustes.google.ultimoGuardado) {
             var f = new Date(ajustes.google.ultimoGuardado);
@@ -2088,7 +2165,7 @@
               googleGuardando = false;
               googleOkTexto = "";
               googleErrorTexto = (e && e.message === "sesion-caducada")
-                ? "La sesión de Google ha caducado. Pulsa «Entrar con Google» otra vez para seguir guardando en Drive. Los datos siguen guardados en este aparato."
+                ? "La sesión de Google ha caducado. Sal de Administración y pulsa la rueda dentada para entrar con Google otra vez y seguir guardando en Drive. Los datos siguen guardados en este aparato."
                 : "No se ha podido guardar en Google Drive. Los datos siguen guardados en este aparato; inténtalo otra vez con «Guardar ahora en Drive».";
               pintarGoogle();
               return false;
@@ -2131,17 +2208,6 @@
           }, 500);
         }
 
-        document.getElementById("btn-google-entrar").addEventListener("click", function () {
-          googleOkTexto = "";
-          googleErrorTexto = "";
-          pintarGoogle();
-          asegurarTokenGoogle(false).then(function () {
-            return trasEntrarGoogle();
-          }).catch(function (e) {
-            googleErrorTexto = mensajeErrorEntradaGoogle(e);
-            pintarGoogle();
-          });
-        });
         document.getElementById("btn-google-guardar").addEventListener("click", function () {
           googleErrorTexto = "";
           asegurarTokenGoogle(true).then(function () {
@@ -2149,7 +2215,7 @@
           }).catch(function () {
             googleToken = null;
             googleTokenExpira = 0;
-            googleErrorTexto = "La sesión de Google ha caducado. Pulsa «Entrar con Google» otra vez.";
+            googleErrorTexto = "La sesión de Google ha caducado. Sal de Administración y pulsa la rueda dentada para entrar con Google otra vez.";
             pintarGoogle();
           });
         });
@@ -2159,6 +2225,10 @@
           }
           googleToken = null;
           googleTokenExpira = 0;
+          // Desconectar desregistra al jefe en este aparato: la próxima vez que pulse
+          // la rueda dentada se le pedirá entrar con Google otra vez, antes del PIN.
+          ajustes.google.email = "";
+          guardarAjustes();
           googleOkTexto = "";
           googleErrorTexto = "";
           pintarGoogle();
