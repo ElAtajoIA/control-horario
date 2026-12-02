@@ -1,0 +1,2401 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Control horario — muestra</title>
+    <style>
+      :root {
+        --bg: #FFFFFF;
+        --bg-soft: #F5F5F6;
+        --ink: #141414;
+        --ink-soft: #4D4D4D;
+        --line: #E5E5E5;
+        --control: #C9C9C9;
+        --accent: #007CF7;
+        --accent-text: #0066CC;
+        --disabled-ink: #767676;
+        --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 18px;
+        line-height: 1.5;
+      }
+      .wrap { max-width: 880px; margin: 0 auto; padding: 28px 20px 72px; }
+
+      button { font-family: inherit; }
+      button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+      /* Aviso de muestra, al pie */
+      .pie-muestra {
+        margin-top: 64px;
+        border-top: 1px solid var(--line);
+        padding-top: 18px;
+        font-size: 14px;
+        line-height: 1.55;
+        color: var(--ink-soft);
+      }
+      .pie-muestra strong { font-weight: 600; color: var(--ink); }
+
+      /* Cabecera: Fichar + reloj */
+      .cabecera {
+        display: grid;
+        grid-template-columns: 1.15fr .85fr;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 36px;
+        margin-bottom: 28px;
+      }
+      .cabecera h1 {
+        margin: 0;
+        font-size: clamp(64px, 14vw, 104px);
+        line-height: 1;
+        font-weight: 300;
+        letter-spacing: -0.03em;
+      }
+      .cabecera .sub { margin: 16px 0 0; font-size: 19px; color: var(--ink-soft); max-width: 34ch; }
+      .cabecera .hora-bloque {
+        padding-left: 24px;
+        display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+      }
+      .cabecera .hora-bloque .son { font-size: 17px; color: var(--ink-soft); margin-bottom: 6px; }
+      .reloj {
+        font-size: clamp(44px, 9.5vw, 66px);
+        font-weight: 300;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      @media (max-width: 620px) {
+        .cabecera { grid-template-columns: 1fr; }
+        .cabecera .hora-bloque { padding-left: 0; margin-top: 24px; }
+      }
+
+      /* Pestañas Empleado / Administración */
+      .tabs { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 8px; align-items: stretch; }
+      .tabs button {
+        min-height: 56px; border: 1px solid var(--line); border-radius: 0; cursor: pointer;
+        font-size: 19px; font-weight: 500; background: var(--bg); color: var(--ink);
+        padding: 8px 6px;
+      }
+      .tabs button[aria-selected="true"] { border-color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+      .tabs button#tab-admin {
+        width: 56px; min-width: 56px; height: 56px; min-height: 56px;
+        padding: 0; display: flex; align-items: center; justify-content: center;
+        color: var(--ink);
+      }
+      .tabs button#tab-admin svg {
+        width: 28px; height: 28px; display: block; flex: none;
+      }
+
+      h2.paso {
+        font-size: 27px; margin: 44px 0 18px; font-weight: 500; letter-spacing: -0.01em;
+      }
+      h2.paso:first-child { margin-top: 24px; }
+
+      /* Selector de empleado: desplegable grande */
+      .paso-label { display: block; font-size: 27px; margin: 24px 0 18px; font-weight: 500; letter-spacing: -0.01em; }
+      .select-empleado {
+        width: 100%; min-height: 64px; padding: 12px 16px;
+        background: var(--bg); color: var(--ink);
+        border: 1px solid var(--control); border-radius: 0;
+        font-size: 21px; font-weight: 500; font-family: inherit;
+      }
+
+      /* Estado actual: texto grande y sencillo */
+      .estado-panel {
+        margin-top: 32px;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        padding: 26px 0;
+        display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 28px;
+      }
+      .estado-panel .etiqueta { font-size: 17px; color: var(--ink-soft); width: 100%; }
+      .sello {
+        font-size: clamp(44px, 10vw, 64px); font-weight: 300; line-height: 1.05;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+      }
+      .sello.dentro { color: var(--accent); }
+      .sello.pausa { color: var(--ink); }
+      .sello.fuera { color: var(--ink); }
+      .estado-panel .detalle { font-size: 19px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+      /* Botones de fichaje: grandes, a todo lo ancho, apilados */
+      .acciones { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 4px; }
+      .fichar {
+        min-height: 92px; border-radius: 0; cursor: pointer; width: 100%;
+        font-size: 27px; font-weight: 500; color: var(--ink);
+        display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+        padding: 16px 24px; text-align: left;
+        background: var(--bg); border: 1px solid var(--control);
+      }
+      .fichar small { font-size: 16px; font-weight: 400; color: var(--ink-soft); }
+      .fichar.entrar { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+      .fichar.entrar small { color: #D9D9D9; }
+      .fichar:disabled { background: var(--bg-soft); border-color: var(--line); color: var(--disabled-ink); cursor: not-allowed; }
+      .fichar:disabled small { color: var(--disabled-ink); }
+
+      /* Confirmación */
+      .confirmacion {
+        margin-top: 20px; padding: 18px 22px;
+        background: var(--bg-soft); color: var(--ink);
+        font-size: 20px; font-weight: 500; display: none;
+      }
+      .confirmacion.visible { display: block; }
+
+      /* Hoja del día */
+      .tarjeta { border-top: 1px solid var(--line); padding: 28px 0 0; margin-top: 40px; }
+      .tarjeta h3 { margin: 0 0 14px; font-size: 24px; font-weight: 500; }
+      .total-hoy { font-size: 19px; margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+      .total-hoy strong { font-size: 36px; font-weight: 300; font-variant-numeric: tabular-nums; }
+      .timeline { list-style: none; margin: 0; padding: 0; }
+      .timeline li {
+        display: flex; align-items: baseline; gap: 18px;
+        padding: 12px 0; border-top: 1px solid var(--line);
+        font-size: 19px;
+      }
+      .timeline .hora { font-weight: 500; font-size: 21px; min-width: 72px; font-variant-numeric: tabular-nums; }
+      .timeline .que { color: var(--ink-soft); }
+      .vacio { color: var(--ink-soft); font-size: 18px; margin: 8px 0 0; }
+
+      /* ===== QR del local y escaneo con la cámara ===== */
+      .qr-zona { margin-bottom: 8px; }
+      .qr-panel { text-align: center; border: 1px solid var(--line); padding: 28px 20px; margin-top: 8px; }
+      .qr-panel .pin-ayuda { max-width: 44ch; margin: 0 auto 18px; }
+      .qr-panel svg { display: block; margin: 0 auto; }
+      .qr-caption { font-size: 19px; font-weight: 600; margin: 16px 0 8px; }
+      .qr-hecho { background: var(--bg-soft); padding: 16px 20px; font-size: 18px; font-weight: 500; text-align: center; margin: 16px 0 0; }
+      .qr-panel .fichar { margin-top: 14px; }
+      .scan-marco { position: relative; margin-top: 18px; background: #000; overflow: hidden; }
+      .scan-marco video { display: block; width: 100%; max-height: 360px; object-fit: cover; }
+      .scan-guia {
+        position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        width: 62%; max-width: 260px; aspect-ratio: 1 / 1;
+        border: 3px solid rgba(255, 255, 255, .95);
+        box-shadow: 0 0 0 999px rgba(0, 0, 0, .35);
+        pointer-events: none;
+      }
+      .scan-estado { margin-top: 14px; }
+      .reg-info { font-size: 18px; font-weight: 500; margin: 4px 0 16px; }
+
+      /* ===== Puerta con PIN ===== */
+      .pin-tarjeta { text-align: center; }
+      .fichar-pin { text-align: center; }
+      .fichar-pin h2.paso { text-align: left; }
+      .pin-texto { font-size: 20px; font-weight: 500; margin: 0 0 6px; }
+      .pin-ayuda { font-size: 17px; color: var(--ink-soft); margin: 0; }
+      .pin-puntos { display: flex; gap: 14px; justify-content: center; margin: 24px 0 8px; }
+      .pin-punto { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--control); background: transparent; }
+      .pin-punto.lleno { background: var(--ink); border-color: var(--ink); }
+      .pin-error {
+        display: none; margin: 16px auto 0; max-width: 420px;
+        background: var(--bg-soft); color: var(--ink);
+        padding: 12px 16px; font-size: 18px; font-weight: 600;
+      }
+      .pin-error.visible { display: block; }
+      .teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 420px; margin: 22px auto 0; }
+      .teclado button {
+        min-height: 76px; border-radius: 0; cursor: pointer;
+        font-size: 30px; font-weight: 300;
+        background: var(--bg); color: var(--ink); border: 1px solid var(--control);
+      }
+      .teclado button.borrar { font-size: 18px; font-weight: 500; }
+      .btn-volver-fichar {
+        margin: 22px auto 0; display: block; width: 100%; max-width: 420px;
+        min-height: 56px; padding: 12px 20px; cursor: pointer;
+        background: var(--bg); color: var(--ink); border: 1px solid var(--control);
+        border-radius: 0; font-size: 18px; font-weight: 500;
+      }
+
+      /* ===== Administración ===== */
+      .aviso-pin {
+        background: var(--bg); color: var(--ink);
+        border: 1px solid var(--control);
+        padding: 24px; margin-bottom: 32px;
+      }
+      .aviso-pin strong { display: block; font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+      .aviso-pin p { margin: 0 0 16px; font-size: 18px; }
+      .pin-ok {
+        background: var(--bg-soft);
+        padding: 16px 20px; font-size: 18px; font-weight: 500; color: var(--ink);
+        margin-bottom: 32px;
+      }
+
+      .resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 16px; }
+      .resumen .stat { border-top: 1px solid var(--line); padding-top: 14px; }
+      .resumen .stat-num { display: block; font-size: 44px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+      .resumen .stat-label { display: block; font-size: 17px; color: var(--ink-soft); margin-top: 6px; }
+
+      .admin-card { padding: 24px 0; border-top: 1px solid var(--line); }
+      .admin-card:first-child { border-top: 0; padding-top: 8px; }
+      .admin-card .cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 18px; }
+      .admin-card .nombre { font-size: 23px; font-weight: 500; }
+      .sello-mini { font-size: 17px; font-weight: 600; color: var(--ink-soft); }
+      .sello-mini.dentro { color: var(--accent-text); }
+      .sello-mini.pausa { color: var(--ink); }
+      .admin-card .datos { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 12px; font-size: 18px; color: var(--ink-soft); }
+      .admin-card .datos strong { font-size: 19px; color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+      .admin-card .timeline { margin-top: 10px; }
+      .admin-card .timeline li { font-size: 18px; padding: 9px 0; }
+      .admin-card .timeline .hora { font-size: 19px; min-width: 64px; }
+
+      /* Formularios de administración */
+      .campo { margin-bottom: 14px; }
+      .campo label { display: block; font-size: 15px; font-weight: 500; color: var(--ink-soft); margin-bottom: 6px; }
+      .campo input {
+        width: 100%; min-height: 54px; padding: 10px 14px;
+        background: var(--bg); border: 1px solid var(--control); color: var(--ink);
+        font-size: 19px; font-family: inherit; border-radius: 0;
+      }
+      .campo input.pin-input { letter-spacing: .35em; max-width: 260px; }
+      .form-error { display: none; font-size: 17px; font-weight: 600; color: var(--ink); margin: 4px 0 10px; }
+      .form-error.visible { display: block; }
+      .form-ok { display: none; font-size: 17px; font-weight: 600; color: var(--accent-text); margin: 4px 0 10px; }
+      .form-ok.visible { display: block; }
+      .btn-guardar {
+        min-height: 56px; padding: 12px 28px; cursor: pointer;
+        background: var(--ink); border: 1px solid var(--ink); color: #FFFFFF;
+        border-radius: 0; font-size: 19px; font-weight: 500;
+      }
+      .btn-borrar-emp {
+        min-height: 56px; padding: 12px 22px; cursor: pointer; margin-left: 10px;
+        background: var(--bg); border: 1px solid var(--control); color: var(--ink);
+        border-radius: 0; font-size: 18px; font-weight: 500;
+      }
+      .btn-borrar-emp.armado { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+      .btn-reset-pin {
+        min-height: 56px; padding: 12px 22px; cursor: pointer; margin-left: 10px;
+        background: var(--bg); border: 1px solid var(--control); color: var(--ink);
+        border-radius: 0; font-size: 18px; font-weight: 500;
+      }
+      .btn-reset-pin.armado { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+      .cambiar-pin {
+        margin-top: 16px; min-height: 56px; width: 100%; padding: 12px 22px; cursor: pointer;
+        background: var(--bg); border: 1px solid var(--control); color: var(--ink);
+        border-radius: 0; font-size: 18px; font-weight: 500; text-align: left;
+        display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      }
+      .cambiar-pin small { font-size: 15px; font-weight: 400; color: var(--ink-soft); }
+
+      /* Cuenta atrás de la jornada, en Fichar */
+      .cuenta-atras {
+        border-bottom: 1px solid var(--line);
+        padding: 26px 0;
+        display: flex; flex-direction: column; gap: 6px;
+      }
+      .cuenta-atras .ca-etiqueta { font-size: 17px; color: var(--ink-soft); }
+      .ca-grande {
+        font-size: clamp(44px, 10.5vw, 72px); font-weight: 300; line-height: 1.08;
+        letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ink);
+      }
+      .ca-grande.activa { color: var(--accent); }
+      .ca-detalle { font-size: 19px; color: var(--ink-soft); }
+
+      /* Portada con la empresa: logo y nombre, solo si están puestos */
+      .empresa-portada { display: flex; align-items: center; gap: 22px; margin-bottom: 30px; }
+      .empresa-portada img { max-height: 78px; max-width: 190px; object-fit: contain; display: block; }
+      .empresa-nombre {
+        font-size: clamp(32px, 7vw, 46px); font-weight: 300; line-height: 1.1;
+        letter-spacing: -0.02em; color: var(--ink);
+      }
+      .empresa-previa { margin: 4px 0 14px; }
+      .empresa-previa img {
+        max-height: 92px; max-width: 240px; object-fit: contain; display: block;
+        border: 1px solid var(--line); padding: 10px;
+      }
+
+      /* Horario por empleado, dentro de su tarjeta en Administración */
+      .horario-bloque { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 18px; }
+      .horario-bloque .horario-titulo { font-size: 18px; font-weight: 600; margin: 0 0 6px; }
+      .horario-semana { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 6px; }
+      .btn-semana {
+        min-height: 48px; padding: 10px 16px; cursor: pointer;
+        background: var(--bg); border: 1px solid var(--control); color: var(--ink);
+        border-radius: 0; font-size: 16px; font-weight: 500;
+      }
+      .horario-dia {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+        padding: 10px 0; border-top: 1px solid var(--line);
+      }
+      .horario-dia .dia-nombre { width: 96px; font-size: 17px; font-weight: 500; flex: none; }
+      .horario-dia select {
+        min-height: 48px; padding: 8px 10px;
+        background: var(--bg); border: 1px solid var(--control); color: var(--ink);
+        font-size: 17px; font-family: inherit; border-radius: 0;
+      }
+      .horario-dia input[type="time"] {
+        min-height: 48px; padding: 8px 10px;
+        background: var(--bg); border: 1px solid var(--control); color: var(--ink);
+        font-size: 17px; font-family: inherit; border-radius: 0;
+      }
+      .horario-dia .tramo { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; color: var(--ink-soft); }
+
+      /* Secciones plegables de Administración: solo se ve la cabecera con ▸/▾ */
+      .cab-plegable {
+        width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+        background: none; border: 0; border-bottom: 1px solid var(--line);
+        padding: 0 0 12px; margin: 0; cursor: pointer; text-align: left;
+        font: inherit; color: inherit;
+      }
+      .cab-plegable .flecha { font-size: 22px; font-weight: 400; color: var(--ink-soft); flex: none; }
+      .btn-sin-cambiar {
+        min-height: 52px; padding: 10px 20px; cursor: pointer; margin-top: 10px;
+        background: var(--bg); border: 1px solid var(--control); color: var(--ink);
+        border-radius: 0; font-size: 17px; font-weight: 500; display: block; width: 100%;
+      }
+      .form-botones { display: flex; flex-wrap: wrap; gap: 0; margin-top: 6px; }
+      .emp-form { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 18px; }
+
+      /* Aviso + botón de invitación por correo (la muestra no envía correos sola) */
+      .invitacion { margin-top: 16px; background: var(--bg-soft); padding: 18px 20px; }
+      .invitacion p { margin: 0 0 14px; font-size: 17px; font-weight: 500; }
+      .btn-invitacion {
+        min-height: 64px; width: 100%; padding: 14px 22px; cursor: pointer;
+        background: var(--ink); border: 1px solid var(--ink); color: #FFFFFF;
+        border-radius: 0; font-size: 20px; font-weight: 500;
+      }
+
+      .reiniciar {
+        margin-top: 36px; min-height: 56px; padding: 12px 24px; cursor: pointer; width: 100%;
+        background: var(--bg); color: var(--ink); border: 1px solid var(--control);
+        border-radius: 0; font-size: 18px; font-weight: 500;
+      }
+      .reiniciar.armado { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+      .nota-final { margin-top: 12px; font-size: 16px; color: var(--ink-soft); }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="empresa-portada" id="empresa-portada" hidden>
+        <img id="empresa-logo" alt="Logo de la empresa" hidden />
+        <span class="empresa-nombre" id="empresa-nombre"></span>
+      </div>
+
+      <header class="cabecera">
+        <div class="titulo">
+          <h1>Fichar</h1>
+          <p class="sub">Tu PIN es solo tuyo: sin él no puedes fichar</p>
+        </div>
+        <div class="hora-bloque">
+          <span class="son">Ahora son las</span>
+          <span class="reloj" id="reloj">--:--:--</span>
+        </div>
+      </header>
+
+      <div class="tabs" role="tablist" aria-label="Elige la vista">
+        <button type="button" role="tab" id="tab-empleado" aria-selected="true">Empleado</button>
+        <button type="button" role="tab" id="tab-admin" aria-selected="false" aria-label="Administración" title="Administración">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </button>
+      </div>
+
+      <!-- ============ VISTA EMPLEADO ============ -->
+      <section id="vista-empleado" aria-label="Vista del empleado">
+        <div class="quien">
+          <label class="paso-label" for="sel-empleado">¿Quién eres?</label>
+          <select id="sel-empleado" class="select-empleado"></select>
+          <p class="vacio" id="sin-empleados" hidden>Aún no hay empleados, añádelos en Administración.</p>
+        </div>
+
+        <div class="qr-zona">
+          <div class="qr-panel" id="qr-panel">
+            <div id="qr-local"></div>
+            <p class="qr-caption">QR del local</p>
+            <p class="pin-ayuda">Este es el QR del local. Apunta la cámara de tu móvil a este QR, o pulsa el botón de abajo para abrir la cámara de este aparato y leer el QR del local.</p>
+            <button type="button" class="fichar entrar" id="btn-escanear">Escanear con la cámara<small>Abre la cámara trasera para leer el QR del local</small></button>
+            <div id="scan-panel" hidden>
+              <div class="scan-marco">
+                <video id="scan-video" playsinline muted></video>
+                <div class="scan-guia" aria-hidden="true"></div>
+              </div>
+              <p class="pin-ayuda scan-estado" id="scan-estado">Apunta al QR del local hasta que entre en el marco.</p>
+              <button type="button" class="btn-volver-fichar" id="btn-detener-scan">Dejar de escanear</button>
+            </div>
+            <p class="pin-error" id="scan-error" role="alert"></p>
+            <button type="button" class="fichar" id="btn-manual">Seguir sin escanear<small>Alternativa manual: ficha con tu nombre y tu PIN, sin QR</small></button>
+            <p class="qr-hecho" id="qr-hecho" hidden></p>
+          </div>
+        </div>
+
+        <div class="fichar-pin" id="fichar-pin" hidden>
+          <h2 class="paso" id="fichar-pin-titulo">2. Escribe tu PIN</h2>
+          <p class="pin-texto" id="fichar-pin-texto">Escribe tu PIN de 4 cifras para fichar</p>
+          <p class="pin-ayuda" id="fichar-pin-ayuda">Si lo has olvidado, el jefe puede resetearlo en Administración para que crees uno nuevo.</p>
+          <div class="pin-puntos" id="fichar-pin-puntos" aria-hidden="true">
+            <span class="pin-punto"></span><span class="pin-punto"></span><span class="pin-punto"></span><span class="pin-punto"></span>
+          </div>
+          <p class="pin-error" id="fichar-pin-error" role="alert">PIN incorrecto, inténtalo de nuevo</p>
+          <div class="teclado" id="teclado-fichar">
+            <button type="button" data-fdigito="1">1</button>
+            <button type="button" data-fdigito="2">2</button>
+            <button type="button" data-fdigito="3">3</button>
+            <button type="button" data-fdigito="4">4</button>
+            <button type="button" data-fdigito="5">5</button>
+            <button type="button" data-fdigito="6">6</button>
+            <button type="button" data-fdigito="7">7</button>
+            <button type="button" data-fdigito="8">8</button>
+            <button type="button" data-fdigito="9">9</button>
+            <button type="button" class="borrar" id="fichar-pin-borrar">Borrar</button>
+            <button type="button" data-fdigito="0">0</button>
+            <span></span>
+          </div>
+          <button type="button" class="btn-volver-fichar" id="fichar-pin-cancelar" hidden>Cancelar</button>
+        </div>
+
+        <div id="fichar-zona" hidden>
+        <div class="estado-panel" aria-live="polite">
+          <span class="etiqueta" id="estado-nombre">Tu estado ahora</span>
+          <span class="sello fuera" id="estado-badge">Fuera</span>
+          <span class="detalle" id="estado-detalle"></span>
+        </div>
+
+        <div class="cuenta-atras" aria-live="polite">
+          <span class="ca-etiqueta" id="ca-etiqueta">Cuenta atrás de la jornada</span>
+          <span class="ca-grande" id="ca-grande">—</span>
+          <span class="ca-detalle" id="ca-detalle"></span>
+        </div>
+
+        <h2 class="paso">3. Pulsa el botón que toca</h2>
+        <div class="acciones">
+          <button type="button" class="fichar entrar" id="btn-entrar">Entrar<small>Empiezo a trabajar</small></button>
+          <button type="button" class="fichar pausa" id="btn-pausa">Pausa<small>Salgo un rato</small></button>
+          <button type="button" class="fichar volver" id="btn-volver">Volver<small>Vuelvo de la pausa</small></button>
+          <button type="button" class="fichar salir" id="btn-salir">Salir<small>Termino por hoy</small></button>
+        </div>
+
+        <div class="confirmacion" id="confirmacion" role="status"></div>
+
+        <button type="button" class="cambiar-pin" id="btn-cambiar-mi-pin">Cambiar mi PIN<small>Cambia el PIN con el que fichas; lo eliges tú y solo lo sabes tú</small></button>
+
+        <div class="tarjeta">
+          <h3>Tu día de hoy</h3>
+          <p class="total-hoy">Horas trabajadas hoy: <strong id="total-hoy">0 h 00 min</strong></p>
+          <ul class="timeline" id="timeline"></ul>
+          <p class="vacio" id="timeline-vacio">Todavía no has fichado hoy. Pulsa «Entrar» cuando empieces.</p>
+        </div>
+        </div>
+      </section>
+
+      <!-- ============ PUERTA CON PIN ============ -->
+      <section id="vista-pin" aria-label="Acceso a administración con PIN" hidden>
+        <h2 class="paso">Administración protegida con PIN</h2>
+        <div class="tarjeta pin-tarjeta">
+          <p class="pin-texto">Escribe el PIN de 4 cifras para entrar</p>
+          <p class="pin-ayuda">Solo puede entrar quien sepa el PIN.</p>
+          <div class="pin-puntos" id="pin-puntos" aria-hidden="true">
+            <span class="pin-punto"></span><span class="pin-punto"></span><span class="pin-punto"></span><span class="pin-punto"></span>
+          </div>
+          <p class="pin-error" id="pin-error" role="alert">PIN incorrecto, inténtalo de nuevo</p>
+          <div class="teclado" id="teclado">
+            <button type="button" data-digito="1">1</button>
+            <button type="button" data-digito="2">2</button>
+            <button type="button" data-digito="3">3</button>
+            <button type="button" data-digito="4">4</button>
+            <button type="button" data-digito="5">5</button>
+            <button type="button" data-digito="6">6</button>
+            <button type="button" data-digito="7">7</button>
+            <button type="button" data-digito="8">8</button>
+            <button type="button" data-digito="9">9</button>
+            <button type="button" class="borrar" id="pin-borrar">Borrar</button>
+            <button type="button" data-digito="0">0</button>
+            <span></span>
+          </div>
+          <button type="button" class="btn-volver-fichar" id="btn-volver-fichar">Volver a Fichar</button>
+        </div>
+      </section>
+
+      <!-- ============ VISTA ADMINISTRACIÓN ============ -->
+      <section id="vista-admin" aria-label="Vista de administración" hidden>
+
+        <div class="aviso-pin" id="aviso-pin" hidden>
+          <strong>Cambia el PIN cuanto antes</strong>
+          <p>Este PIN es 0000 y lo puede adivinar cualquiera. Cambia el PIN por uno que solo sepas tú.</p>
+          <div class="campo">
+            <label for="pin-nuevo-1">PIN nuevo (4 cifras)</label>
+            <input class="pin-input" id="pin-nuevo-1" type="password" inputmode="numeric" autocomplete="off" maxlength="4" />
+          </div>
+          <div class="campo">
+            <label for="pin-nuevo-2">Repite el PIN nuevo</label>
+            <input class="pin-input" id="pin-nuevo-2" type="password" inputmode="numeric" autocomplete="off" maxlength="4" />
+          </div>
+          <p class="form-error" id="aviso-pin-error"></p>
+          <button type="button" class="btn-guardar" id="btn-guardar-pin-aviso">Guardar PIN</button>
+          <button type="button" class="btn-sin-cambiar" id="btn-sin-cambiar">Entrar sin cambiarlo ahora</button>
+        </div>
+
+        <div class="pin-ok" id="pin-ok" hidden>✔ PIN cambiado y guardado. La próxima vez entra con el PIN nuevo.</div>
+
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-equipo"><span>El equipo hoy</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-equipo" hidden>
+          <div class="resumen" id="resumen-admin"></div>
+          <div class="registro" id="tarjetas-admin"></div>
+        </div>
+
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-registros"><span>Registros</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-registros" hidden>
+        <div class="tarjeta" style="margin-top:0;">
+          <p class="pin-ayuda" style="margin-bottom:16px;">Elige las fechas y descarga los fichajes guardados en este aparato.</p>
+          <div class="campo">
+            <label for="reg-desde">Desde</label>
+            <input type="date" id="reg-desde" />
+          </div>
+          <div class="campo">
+            <label for="reg-hasta">Hasta</label>
+            <input type="date" id="reg-hasta" />
+          </div>
+          <p class="reg-info" id="reg-info" role="status"></p>
+          <div class="acciones">
+            <button type="button" class="fichar entrar" id="btn-excel">Descargar en Excel<small>Archivo con fecha, empleado, tipo de fichaje y hora</small></button>
+            <button type="button" class="fichar" id="btn-csv">Descargar en CSV<small>El mismo contenido, para Google Sheets</small></button>
+          </div>
+          <div class="campo" style="margin-top:22px;">
+            <label for="reg-correo">Correo al que enviar</label>
+            <input type="email" id="reg-correo" autocomplete="off" />
+          </div>
+          <p class="form-error" id="reg-error"></p>
+          <button type="button" class="btn-guardar" id="btn-enviar-correo">Enviar por correo</button>
+          <p class="nota-final">Al pulsar «Enviar por correo» se abre tu app de correo con el destinatario, el asunto y el resumen ya escritos. Adjunta el archivo Excel que acabas de descargar. En la versión real ese envío irá con el archivo ya adjunto desde la app, sin tener que adjuntarlo a mano.</p>
+          <p class="nota-final">En la versión real los registros se guardan también en Google Sheets, en la hoja del jefe, y desde aquí se descargan cuando los pida Inspección de Trabajo.</p>
+        </div>
+        </div>
+
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-empleados"><span>Empleados</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-empleados" hidden>
+        <div class="registro" id="empleados-admin"></div>
+
+        <div class="tarjeta">
+          <h3>Añadir un empleado nuevo</h3>
+          <div class="campo">
+            <label for="nuevo-nombre">Nombre</label>
+            <input id="nuevo-nombre" type="text" autocomplete="off" />
+          </div>
+          <div class="campo">
+            <label for="nuevo-puesto">Cargo o puesto</label>
+            <input id="nuevo-puesto" type="text" autocomplete="off" />
+          </div>
+          <div class="campo">
+            <label for="nuevo-correo">Correo</label>
+            <input id="nuevo-correo" type="email" autocomplete="off" />
+          </div>
+          <div class="campo">
+            <label for="nuevo-horas">Horas de contrato al día</label>
+            <input id="nuevo-horas" type="number" min="0.5" max="16" step="0.5" value="8" inputmode="decimal" />
+          </div>
+          <p class="pin-ayuda" style="margin-bottom:14px;">El PIN para fichar lo crea el propio empleado la primera vez que entra a fichar: tú no lo pones ni lo ves.</p>
+          <p class="pin-ayuda" style="margin-bottom:14px;">El horario de cada día, si lo tiene, se pone después en la tarjeta del empleado, en esta misma sección. Sin horario, ficha y cubre sus horas de contrato.</p>
+          <p class="form-error" id="nuevo-error"></p>
+          <p class="form-ok" id="nuevo-ok"></p>
+          <div class="invitacion" id="nuevo-invitacion" hidden>
+            <p id="nuevo-invitacion-texto"></p>
+            <button type="button" class="btn-invitacion" id="btn-invitacion-nuevo">Enviar invitación por correo</button>
+          </div>
+          <button type="button" class="btn-guardar" id="btn-anadir">Añadir empleado</button>
+        </div>
+        </div>
+
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-empresa"><span>Mi empresa</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-empresa" hidden>
+        <div class="tarjeta" style="margin-top:0;">
+          <p class="pin-ayuda" style="margin-bottom:16px;">El nombre y el logo de tu empresa salen arriba en la portada de Fichar. Si no pones nada, la portada queda como siempre.</p>
+          <div class="campo">
+            <label for="empresa-nombre-input">Nombre de la empresa</label>
+            <input id="empresa-nombre-input" type="text" autocomplete="off" />
+          </div>
+          <div class="campo">
+            <label for="empresa-logo-input">Logo</label>
+            <input id="empresa-logo-input" type="file" accept="image/*" />
+          </div>
+          <div class="empresa-previa" id="empresa-previa" hidden>
+            <img id="empresa-previa-img" alt="Logo de la empresa" />
+          </div>
+          <p class="form-error" id="empresa-error"></p>
+          <p class="form-ok" id="empresa-ok"></p>
+          <div class="form-botones">
+            <button type="button" class="btn-guardar" id="btn-guardar-empresa">Guardar</button>
+            <button type="button" class="btn-borrar-emp" id="btn-quitar-logo">Quitar logo</button>
+          </div>
+          <p class="nota-final">El logo se guarda en este aparato, junto a los demás datos de la muestra.</p>
+        </div>
+        </div>
+
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-pin"><span>Cambiar PIN</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-pin" hidden>
+        <div class="tarjeta" style="margin-top:0;">
+          <div class="campo">
+            <label for="pin-actual">PIN actual</label>
+            <input class="pin-input" id="pin-actual" type="password" inputmode="numeric" autocomplete="off" maxlength="4" />
+          </div>
+          <div class="campo">
+            <label for="pin-cambio-1">PIN nuevo (4 cifras)</label>
+            <input class="pin-input" id="pin-cambio-1" type="password" inputmode="numeric" autocomplete="off" maxlength="4" />
+          </div>
+          <div class="campo">
+            <label for="pin-cambio-2">Repite el PIN nuevo</label>
+            <input class="pin-input" id="pin-cambio-2" type="password" inputmode="numeric" autocomplete="off" maxlength="4" />
+          </div>
+          <p class="form-error" id="pin-cambio-error"></p>
+          <p class="form-ok" id="pin-cambio-ok"></p>
+          <button type="button" class="btn-guardar" id="btn-guardar-pin">Guardar PIN</button>
+        </div>
+        </div>
+
+        <button type="button" class="reiniciar" id="btn-reiniciar">Borrar datos de prueba</button>
+        <p class="nota-final">Al borrar, se eliminan todos los fichajes guardados en este dispositivo, para empezar de cero. Los empleados y el PIN se quedan como están.</p>
+      </section>
+
+      <footer class="pie-muestra" role="note">
+        <strong>Esto es una muestra de prueba.</strong>
+        Sirve para ver cómo funcionaría el control horario. Los datos se guardan solo en este dispositivo. La versión real, con todos los empleados conectados a la vez y los datos guardados en la nube, es la propuesta v1, aparte.
+      </footer>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+    <script>
+      (function () {
+        "use strict";
+
+        var CLAVE = "control-horario-muestra-v1";                 // fichajes (misma clave de siempre)
+        var CLAVE_AJUSTES = "control-horario-muestra-ajustes-v1"; // PIN + empleados
+
+        var datos = cargarFichajes();
+        var ajustes = cargarAjustes();
+        // Los PIN de la muestra antigua (1111, 2222, 3333, 4444) ya no valen: se borran para que
+        // cada empleado cree el suyo la primera vez que entre a fichar. Los fichajes no se tocan.
+        (function () {
+          var PIN_DEMO = { "1111": true, "2222": true, "3333": true, "4444": true };
+          var cambiado = false;
+          ajustes.empleados.forEach(function (emp) {
+            if (typeof emp.pin !== "string" || PIN_DEMO[emp.pin]) {
+              emp.pin = "";
+              cambiado = true;
+            }
+          });
+          if (cambiado) guardarAjustes();
+        })();
+        var empleadoActual = null;
+        var mensaje = "";
+
+        // Estado solo de esta sesión: al recargar o cerrar, hay que poner el PIN otra vez.
+        var desbloqueado = false;
+        var avisoPinDescartado = false;
+        var pinRecienCambiado = false;
+        var pinTecleado = "";
+        // PIN de fichaje: solo vale en esta sesión y solo para este empleado; al cambiar de empleado o recargar, se pide otra vez.
+        var fichajeId = null;
+        var pinFicharTecleado = "";
+        // Flujo del PIN del empleado: lo crea y lo cambia él mismo; el jefe nunca lo ve.
+        var pinModo = "entrar";        // entrar | crear | cambiar
+        var pinPasoCrear = 1;          // 1: PIN nuevo, 2: repetirlo
+        var pinPasoCambiar = "actual"; // actual | nuevo1 | nuevo2
+        var pinTemporal = "";
+        var cambiandoPin = false;
+        var resetArmadoId = null;
+        var resetArmadoTimer = null;
+        var notasGuardado = {};   // id de empleado -> texto de confirmación visible en su tarjeta
+        var ultimoAnadidoId = null; // último empleado añadido: su invitación queda a la vista en el formulario
+        var borrarArmadoId = null;
+        var borrarArmadoTimer = null;
+
+        function cargarFichajes() {
+          try {
+            var raw = localStorage.getItem(CLAVE);
+            if (raw) { var d = JSON.parse(raw); if (d && typeof d === "object") return d; }
+          } catch (e) {}
+          return {};
+        }
+        function guardarFichajes() {
+          try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) {}
+        }
+        function cargarAjustes() {
+          try {
+            var raw = localStorage.getItem(CLAVE_AJUSTES);
+            if (raw) {
+              var a = JSON.parse(raw);
+              if (a && typeof a === "object" && Array.isArray(a.empleados) && typeof a.pin === "string") return a;
+            }
+          } catch (e) {}
+          return { pin: "0000", empleados: [] };
+        }
+        function guardarAjustes() {
+          try { localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(ajustes)); return true; } catch (e) { return false; }
+        }
+        // Datos de la empresa (nombre y logo): pueden no existir en datos guardados antiguos.
+        if (!ajustes.empresa || typeof ajustes.empresa !== "object") ajustes.empresa = { nombre: "", logo: "" };
+        if (typeof ajustes.empresa.nombre !== "string") ajustes.empresa.nombre = "";
+        if (typeof ajustes.empresa.logo !== "string") ajustes.empresa.logo = "";
+        function esc(s) {
+          return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
+        function empleadoPorId(id) {
+          for (var i = 0; i < ajustes.empleados.length; i++) if (ajustes.empleados[i].id === id) return ajustes.empleados[i];
+          return null;
+        }
+
+        function hoyClave() {
+          var d = new Date();
+          var m = String(d.getMonth() + 1); if (m.length < 2) m = "0" + m;
+          var dia = String(d.getDate()); if (dia.length < 2) dia = "0" + dia;
+          return d.getFullYear() + "-" + m + "-" + dia;
+        }
+        function eventosDe(id) {
+          var porDia = datos[id] || {};
+          return porDia[hoyClave()] || [];
+        }
+        function estadoDe(eventos) {
+          if (!eventos.length) return "fuera";
+          var ultimo = eventos[eventos.length - 1].tipo;
+          if (ultimo === "entrada" || ultimo === "volver") return "dentro";
+          if (ultimo === "pausa") return "pausa";
+          return "fuera";
+        }
+        function horaTexto(t) {
+          var d = new Date(t);
+          return d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+        }
+        function trabajadoMs(eventos, hastaMs) {
+          var total = 0, inicio = null, ahora = (typeof hastaMs === "number" ? hastaMs : Date.now());
+          for (var i = 0; i < eventos.length; i++) {
+            var e = eventos[i];
+            if (e.tipo === "entrada" || e.tipo === "volver") inicio = e.t;
+            else if ((e.tipo === "pausa" || e.tipo === "salida") && inicio !== null) { total += e.t - inicio; inicio = null; }
+          }
+          if (inicio !== null) total += ahora - inicio;
+          return total;
+        }
+        function duracionTexto(ms) {
+          var min = Math.floor(ms / 60000);
+          var h = Math.floor(min / 60);
+          var resto = min % 60;
+          return h + " h " + (resto < 10 ? "0" : "") + resto + " min";
+        }
+        /* ---------- Contrato y horario por empleado ----------
+           horasContrato: horas al día según su contrato (8 por defecto).
+           horario: opcional, por día de la semana (clave = getDay(): 0 domingo … 6 sábado).
+           Cada día: { tipo: "M" | "T" | "P", e1, s1, e2, s2 } con horas "HH:MM".
+           Sin horario ese día, manda el contrato: ficha y cubre sus horas. */
+        var DIAS_NOMBRE = { 0: "Domingo", 1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado" };
+        var DIAS_ORDEN = [1, 2, 3, 4, 5, 6, 0];
+        var DEFECTOS_TIPO = {
+          M: { e1: "08:00", s1: "15:00", e2: "", s2: "" },
+          T: { e1: "15:00", s1: "22:00", e2: "", s2: "" },
+          P: { e1: "09:00", s1: "14:00", e2: "17:00", s2: "20:00" }
+        };
+        function horasContratoDe(emp) {
+          var h = parseFloat(emp && emp.horasContrato);
+          if (isNaN(h) || h <= 0 || h > 24) return 8;
+          return h;
+        }
+        function horasTexto(h) {
+          var total = Math.round(h * 60);
+          var hh = Math.floor(total / 60), mm = total % 60;
+          return mm ? hh + " h " + (mm < 10 ? "0" : "") + mm + " min" : hh + " h";
+        }
+        function minutosDeHora(hhmm) {
+          var p = String(hhmm || "").split(":");
+          if (p.length < 2) return null;
+          var h = parseInt(p[0], 10), m = parseInt(p[1], 10);
+          if (isNaN(h) || isNaN(m)) return null;
+          return h * 60 + m;
+        }
+        function segmentosDeDia(emp, diaSemana) {
+          var h = (emp && emp.horario) || {};
+          var d = h[String(diaSemana)];
+          if (!d || !d.tipo) return [];
+          var segs = [];
+          if (d.e1 && d.s1) segs.push({ e: d.e1, s: d.s1 });
+          if (d.tipo === "P" && d.e2 && d.s2) segs.push({ e: d.e2, s: d.s2 });
+          return segs;
+        }
+        function minutosSegmentos(segs) {
+          var total = 0;
+          segs.forEach(function (sg) {
+            var e = minutosDeHora(sg.e), s = minutosDeHora(sg.s);
+            if (e !== null && s !== null && s > e) total += s - e;
+          });
+          return total;
+        }
+        function resumenSegmentos(segs) {
+          return segs.map(function (sg) { return sg.e + "–" + sg.s; }).join(" y ");
+        }
+        // Minutos que tocan hoy: los del horario de hoy si lo hay; si no, las horas de contrato.
+        function objetivoMinutosHoy(emp) {
+          var segs = segmentosDeDia(emp, new Date().getDay());
+          var min = segs.length ? minutosSegmentos(segs) : 0;
+          if (min <= 0) min = Math.round(horasContratoDe(emp) * 60);
+          return min;
+        }
+
+        var ETIQUETAS = { entrada: "Entrada", pausa: "Pausa", volver: "Vuelta de la pausa", salida: "Salida" };
+        var ESTADO_TEXTO = { dentro: "Dentro", pausa: "En pausa", fuera: "Fuera" };
+
+        function fichar(tipo) {
+          var id = empleadoActual;
+          if (!id || !empleadoPorId(id)) return;
+          if (!datos[id]) datos[id] = {};
+          var clave = hoyClave();
+          if (!datos[id][clave]) datos[id][clave] = [];
+          var ahora = Date.now();
+          datos[id][clave].push({ tipo: tipo, t: ahora });
+          guardarFichajes();
+          var emp = empleadoPorId(id);
+          var h = horaTexto(ahora);
+          if (tipo === "entrada") mensaje = "✔ Entrada registrada a las " + h + ". Ya estás dentro, " + emp.nombre.split(" ")[0] + ".";
+          if (tipo === "pausa")   mensaje = "✔ Pausa registrada a las " + h + ". Estás en pausa.";
+          if (tipo === "volver")  mensaje = "✔ Vuelta registrada a las " + h + ". Ya estás dentro otra vez.";
+          if (tipo === "salida")  mensaje = "✔ Salida registrada a las " + h + ". Hoy has trabajado " + duracionTexto(trabajadoMs(eventosDe(id))) + ". ¡Buen descanso!";
+          pintar();
+        }
+
+        /* ---------- Vista empleado ---------- */
+        function pintarEmpleado() {
+          var sel = document.getElementById("sel-empleado");
+          var firma = ajustes.empleados.map(function (e) { return e.id + ":" + e.nombre + ":" + e.puesto; }).join("|");
+          if (sel.getAttribute("data-firma") !== firma) {
+            sel.innerHTML = "";
+            var op0 = document.createElement("option");
+            op0.value = "";
+            op0.textContent = "Elige tu nombre";
+            sel.appendChild(op0);
+            ajustes.empleados.forEach(function (emp) {
+              var op = document.createElement("option");
+              op.value = emp.id;
+              op.textContent = emp.puesto ? emp.nombre + " — " + emp.puesto : emp.nombre;
+              sel.appendChild(op);
+            });
+            sel.setAttribute("data-firma", firma);
+          }
+          sel.value = empleadoActual || "";
+          sel.hidden = ajustes.empleados.length === 0;
+          document.getElementById("sin-empleados").hidden = ajustes.empleados.length > 0;
+
+          var emp = empleadoPorId(empleadoActual);
+          var badge = document.getElementById("estado-badge");
+          var detalleEl = document.getElementById("estado-detalle");
+          if (!emp) {
+            document.getElementById("fichar-pin").hidden = true;
+            document.getElementById("fichar-zona").hidden = true;
+            document.getElementById("estado-nombre").textContent = "Tu estado ahora";
+            badge.className = "sello fuera";
+            badge.textContent = "Fuera";
+            detalleEl.textContent = "";
+            document.getElementById("btn-entrar").disabled = true;
+            document.getElementById("btn-pausa").disabled = true;
+            document.getElementById("btn-volver").disabled = true;
+            document.getElementById("btn-salir").disabled = true;
+            document.getElementById("total-hoy").textContent = "0 h 00 min";
+            document.getElementById("timeline").innerHTML = "";
+            document.getElementById("timeline-vacio").style.display = "block";
+            var conf0 = document.getElementById("confirmacion");
+            conf0.textContent = mensaje;
+            conf0.className = "confirmacion" + (mensaje ? " visible" : "");
+            return;
+          }
+
+          var puedeFichar = fichajeId === emp.id;
+          if (!cambiandoPin) pinModo = /^[0-9]{4}$/.test(emp.pin || "") ? "entrar" : "crear";
+          var mostrarPin = !puedeFichar || cambiandoPin;
+          document.getElementById("fichar-pin").hidden = !mostrarPin;
+          document.getElementById("fichar-zona").hidden = !puedeFichar || cambiandoPin;
+          document.getElementById("fichar-pin-cancelar").hidden = !cambiandoPin;
+          if (mostrarPin) {
+            pintarTextosPinFichar(emp);
+            pintarPinFichar();
+          }
+
+          var eventos = eventosDe(emp.id);
+          var estado = estadoDe(eventos);
+
+          document.getElementById("estado-nombre").textContent = emp.nombre + " — tu estado ahora";
+          badge.className = "sello " + estado;
+          badge.textContent = ESTADO_TEXTO[estado];
+          var detalle = "";
+          if (estado === "dentro") {
+            var desde = eventos[eventos.length - 1];
+            detalle = "desde las " + horaTexto(desde.t) + " · hoy llevas " + duracionTexto(trabajadoMs(eventos));
+          } else if (estado === "pausa") {
+            detalle = "en pausa desde las " + horaTexto(eventos[eventos.length - 1].t);
+          } else if (eventos.length) {
+            detalle = "has salido a las " + horaTexto(eventos[eventos.length - 1].t);
+          }
+          detalleEl.textContent = detalle;
+          pintarCuentaAtras(emp);
+
+          document.getElementById("btn-entrar").disabled = estado !== "fuera";
+          document.getElementById("btn-pausa").disabled = estado !== "dentro";
+          document.getElementById("btn-volver").disabled = estado !== "pausa";
+          document.getElementById("btn-salir").disabled = estado === "fuera";
+
+          var conf = document.getElementById("confirmacion");
+          conf.textContent = mensaje;
+          conf.className = "confirmacion" + (mensaje ? " visible" : "");
+
+          document.getElementById("total-hoy").textContent = duracionTexto(trabajadoMs(eventos));
+          var tl = document.getElementById("timeline");
+          tl.innerHTML = "";
+          eventos.forEach(function (e) {
+            var li = document.createElement("li");
+            li.innerHTML = '<span class="hora">' + horaTexto(e.t) + '</span><span class="que">' + ETIQUETAS[e.tipo] + '</span>';
+            tl.appendChild(li);
+          });
+          document.getElementById("timeline-vacio").style.display = eventos.length ? "none" : "block";
+        }
+
+        /* ---------- Cuenta atrás de la jornada ----------
+           Con horario hoy, el horario manda: la jornada es la suma de sus tramos.
+           Sin horario, la cuenta atrás son las horas de contrato desde que ficha la entrada.
+           En pausa la cuenta se para (ese tiempo no cuenta). Al fichar la salida se para
+           del todo y se muestra el resumen del día. */
+        function pintarCuentaAtras(emp) {
+          var grande = document.getElementById("ca-grande");
+          if (!grande || !emp) return;
+          var etiqueta = document.getElementById("ca-etiqueta");
+          var detalle = document.getElementById("ca-detalle");
+          var eventos = eventosDe(emp.id);
+          var estado = estadoDe(eventos);
+          var segs = segmentosDeDia(emp, new Date().getDay());
+          var conHorario = segs.length > 0;
+          var objetivoMin = objetivoMinutosHoy(emp);
+          var objetivoMs = objetivoMin * 60000;
+          var trabajado = trabajadoMs(eventos);
+          var restoMs = objetivoMs - trabajado;
+          grande.className = "ca-grande";
+          if (!eventos.length) {
+            etiqueta.textContent = "Tu jornada de hoy";
+            grande.textContent = duracionTexto(objetivoMs);
+            detalle.textContent = conHorario
+              ? "Según tu horario: " + resumenSegmentos(segs) + ". La cuenta atrás empieza cuando fiches la entrada."
+              : "Sin horario fijo: la cuenta atrás empieza cuando fiches la entrada.";
+            return;
+          }
+          if (estado === "fuera") {
+            etiqueta.textContent = "Resumen de hoy";
+            grande.textContent = "Jornada terminada";
+            var dif = trabajado - objetivoMs;
+            var txt = "Has trabajado " + duracionTexto(trabajado) + " de " + duracionTexto(objetivoMs) + " previstas.";
+            if (dif >= 60000) txt += " Has hecho " + duracionTexto(dif) + " de más.";
+            else if (dif <= -60000) txt += " Te han faltado " + duracionTexto(-dif) + ".";
+            detalle.textContent = txt;
+            return;
+          }
+          etiqueta.textContent = estado === "pausa" ? "Cuenta atrás de la jornada · en pausa" : "Cuenta atrás de la jornada";
+          if (restoMs <= 0) {
+            grande.textContent = "Jornada cumplida";
+            detalle.textContent = "Ya has cubierto tus " + duracionTexto(objetivoMs) + " de hoy. Llevas " + duracionTexto(-restoMs) + " de más.";
+            return;
+          }
+          grande.textContent = restoMs < 60000 ? "Te queda menos de 1 min" : "Te quedan " + duracionTexto(restoMs);
+          if (estado === "dentro") {
+            grande.className = "ca-grande activa";
+            detalle.textContent = conHorario
+              ? "Según tu horario, hoy sales a las " + segs[segs.length - 1].s + "."
+              : "Si no paras, terminas sobre las " + horaTexto(Date.now() + restoMs) + ".";
+          } else {
+            detalle.textContent = "Estás en pausa: la cuenta atrás está parada y sigue cuando vuelvas.";
+          }
+        }
+
+        /* ---------- Administración: registros del día ---------- */
+        function pintarRegistros() {
+          var dentro = 0, pausa = 0, fuera = 0;
+          var cont = document.getElementById("tarjetas-admin");
+          cont.innerHTML = "";
+          ajustes.empleados.forEach(function (emp) {
+            var eventos = eventosDe(emp.id);
+            var estado = estadoDe(eventos);
+            if (estado === "dentro") dentro++; else if (estado === "pausa") pausa++; else fuera++;
+
+            var entrada = null;
+            for (var i = 0; i < eventos.length; i++) { if (eventos[i].tipo === "entrada") { entrada = eventos[i]; break; } }
+            var segsHoy = segmentosDeDia(emp, new Date().getDay());
+
+            var card = document.createElement("div");
+            card.className = "admin-card";
+            var registros = "";
+            if (eventos.length) {
+              registros = '<ul class="timeline">' + eventos.map(function (e) {
+                return '<li><span class="hora">' + horaTexto(e.t) + '</span><span class="que">' + ETIQUETAS[e.tipo] + '</span></li>';
+              }).join("") + "</ul>";
+            } else {
+              registros = '<p class="vacio">Sin fichajes hoy.</p>';
+            }
+            card.innerHTML =
+              '<div class="cab"><span class="nombre">' + esc(emp.nombre) + '</span>' +
+              '<span class="sello-mini ' + estado + '">' + ESTADO_TEXTO[estado] + '</span></div>' +
+              '<div class="datos">' +
+              '<div>Entrada: <strong>' + (entrada ? horaTexto(entrada.t) : "—") + '</strong></div>' +
+              '<div>Horas de hoy: <strong>' + duracionTexto(trabajadoMs(eventos)) + '</strong></div>' +
+              '<div>Puesto: <strong>' + esc(emp.puesto) + '</strong></div>' +
+              '<div>Contrato: <strong>' + horasTexto(horasContratoDe(emp)) + ' al día</strong></div>' +
+              '<div>Horario de hoy: <strong>' + (segsHoy.length ? resumenSegmentos(segsHoy) : "Sin horario") + '</strong></div>' +
+              '<div>PIN: <strong>' + (emp.pin ? "Creado por el empleado" : "Sin crear todavía") + '</strong></div>' +
+              '</div>' + registros;
+            cont.appendChild(card);
+          });
+          if (!ajustes.empleados.length) {
+            cont.innerHTML = '<div class="admin-card"><p class="vacio">Todavía no hay empleados. Añade el primero con el formulario de abajo.</p></div>';
+          }
+          document.getElementById("resumen-admin").innerHTML =
+            '<div class="stat"><span class="stat-num">' + dentro + '</span><span class="stat-label">Dentro</span></div>' +
+            '<div class="stat"><span class="stat-num">' + pausa + '</span><span class="stat-label">En pausa</span></div>' +
+            '<div class="stat"><span class="stat-num">' + fuera + '</span><span class="stat-label">Fuera</span></div>';
+        }
+
+        /* ---------- Invitación por correo al empleado ----------
+           La muestra no envía correos sola (no hay servidor): el botón abre la app de correo
+           del jefe con el destinatario, el asunto y el texto ya escritos. En la v1 real la
+           invitación la recibe el empleado automáticamente al darlo de alta. */
+        var AVISO_INVITACION = "En la muestra el correo no se envía solo. En la versión real el empleado recibe la invitación automáticamente.";
+        function enviarInvitacion(emp) {
+          if (!emp || !emp.correo) return;
+          var asunto = "Invitación para fichar — Control horario";
+          var lineas = [];
+          lineas.push("Hola, " + emp.nombre + ":");
+          lineas.push("");
+          lineas.push("Ya estás dado de alta en la app de control horario para fichar desde tu móvil.");
+          lineas.push("");
+          lineas.push("Abre la app de control horario en tu móvil con el enlace que te ha pasado tu jefe, elige tu nombre y crea tu PIN de 4 cifras la primera vez que entres a fichar. Ese PIN lo eliges tú y solo lo sabes tú.");
+          lineas.push("");
+          lineas.push("Abre la app aquí: " + window.location.href);
+          lineas.push("");
+          lineas.push("A partir de ahí, ficha con tu nombre y tu PIN cada vez que entres, hagas una pausa, vuelvas o salgas.");
+          window.location.href = "mailto:" + encodeURIComponent(emp.correo) + "?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(lineas.join("\n"));
+        }
+        function bloqueInvitacionHTML(emp) {
+          if (!emp.correo) {
+            return '<div class="invitacion"><p>' + AVISO_INVITACION + ' Este empleado no tiene correo guardado: escribe su correo en esta tarjeta y pulsa «Guardar» para poder enviarle la invitación.</p></div>';
+          }
+          return '<div class="invitacion"><p>' + AVISO_INVITACION + '</p>' +
+            '<button type="button" class="btn-invitacion">Enviar invitación por correo</button></div>';
+        }
+
+        /* ---------- Administración: editar empleados ---------- */
+        function hayFocoEnAdmin() {
+          var a = document.activeElement;
+          return !!(a && (a.tagName === "INPUT" || a.tagName === "SELECT") && document.getElementById("vista-admin").contains(a));
+        }
+
+        /* ---------- Horario semanal del empleado (editor dentro de su tarjeta) ---------- */
+        function horarioHTML(emp) {
+          var h = emp.horario || {};
+          var filas = DIAS_ORDEN.map(function (dia) {
+            var d = h[String(dia)] || {};
+            var tipo = d.tipo || "";
+            var def = DEFECTOS_TIPO[tipo] || {};
+            var e1 = d.e1 || def.e1 || "", s1 = d.s1 || def.s1 || "";
+            var e2 = d.e2 || def.e2 || "", s2 = d.s2 || def.s2 || "";
+            function sel(v) { return tipo === v ? " selected" : ""; }
+            return '<div class="horario-dia" data-dia="' + dia + '">' +
+              '<span class="dia-nombre">' + DIAS_NOMBRE[dia] + '</span>' +
+              '<select data-h="tipo" aria-label="Turno del ' + DIAS_NOMBRE[dia] + '">' +
+              '<option value=""' + sel("") + '>Sin horario</option>' +
+              '<option value="M"' + sel("M") + '>Mañana</option>' +
+              '<option value="T"' + sel("T") + '>Tarde</option>' +
+              '<option value="P"' + sel("P") + '>Mañana y tarde</option>' +
+              '</select>' +
+              '<span class="tramo tramo1"' + (tipo ? "" : " hidden") + '><input type="time" data-h="e1" value="' + e1 + '" aria-label="Entrada del ' + DIAS_NOMBRE[dia] + '" /> – <input type="time" data-h="s1" value="' + s1 + '" aria-label="Salida del ' + DIAS_NOMBRE[dia] + '" /></span>' +
+              '<span class="tramo tramo2"' + (tipo === "P" ? "" : " hidden") + '><input type="time" data-h="e2" value="' + e2 + '" aria-label="Entrada de tarde del ' + DIAS_NOMBRE[dia] + '" /> – <input type="time" data-h="s2" value="' + s2 + '" aria-label="Salida de tarde del ' + DIAS_NOMBRE[dia] + '" /></span>' +
+              '</div>';
+          }).join("");
+          return '<div class="horario-bloque">' +
+            '<p class="horario-titulo">Horario (opcional)</p>' +
+            '<p class="pin-ayuda">Si no pones horario, ficha y cubre sus horas de contrato, como siempre. Con horario, la cuenta atrás de cada día sigue el horario de ese día.</p>' +
+            '<div class="horario-semana">' +
+            '<button type="button" class="btn-semana" data-semana="M">Semana de mañanas</button>' +
+            '<button type="button" class="btn-semana" data-semana="T">Semana de tardes</button>' +
+            '<button type="button" class="btn-semana" data-semana="">Quitar horario</button>' +
+            '</div>' +
+            filas +
+            '<p class="pin-ayuda" style="margin-top:10px;">Los botones de semana rellenan de lunes a viernes. Ajusta los días que quieras y pulsa «Guardar».</p>' +
+            '</div>';
+        }
+        function aplicarTipoFila(fila, tipo, conDefectos) {
+          fila.querySelector(".tramo1").hidden = !tipo;
+          fila.querySelector(".tramo2").hidden = tipo !== "P";
+          if (conDefectos && tipo) {
+            var def = DEFECTOS_TIPO[tipo];
+            ["e1", "s1", "e2", "s2"].forEach(function (k) {
+              var inp = fila.querySelector('[data-h="' + k + '"]');
+              if (inp && !inp.value && def[k]) inp.value = def[k];
+            });
+          }
+        }
+
+        function pintarEmpleadosAdmin() {
+          var cont = document.getElementById("empleados-admin");
+          cont.innerHTML = "";
+          ajustes.empleados.forEach(function (emp) {
+            var eventos = eventosDe(emp.id);
+            var estado = estadoDe(eventos);
+            var card = document.createElement("div");
+            card.className = "admin-card";
+            var nota = notasGuardado[emp.id] || "";
+            card.innerHTML =
+              '<div class="cab"><span class="nombre">' + esc(emp.nombre) + '</span>' +
+              '<span class="sello-mini ' + estado + '">' + ESTADO_TEXTO[estado] + '</span></div>' +
+              '<div class="emp-form">' +
+              '<div class="campo"><label>Nombre</label><input type="text" data-campo="nombre" value="' + esc(emp.nombre) + '" autocomplete="off" /></div>' +
+              '<div class="campo"><label>Cargo o puesto</label><input type="text" data-campo="puesto" value="' + esc(emp.puesto) + '" autocomplete="off" /></div>' +
+              '<div class="campo"><label>Correo</label><input type="email" data-campo="correo" value="' + esc(emp.correo) + '" autocomplete="off" /></div>' +
+              '<div class="campo"><label>Horas de contrato al día</label><input type="number" data-campo="horas" min="0.5" max="16" step="0.5" inputmode="decimal" value="' + horasContratoDe(emp) + '" /></div>' +
+              horarioHTML(emp) +
+              '<p class="pin-ayuda" style="margin:16px 0 12px;">PIN para fichar: <strong>' + (emp.pin ? "creado por el empleado (solo lo sabe él)" : "todavía sin crear; lo creará al entrar por primera vez") + '</strong></p>' +
+              '<p class="form-error"></p>' +
+              '<p class="form-ok' + (nota ? " visible" : "") + '">' + esc(nota) + '</p>' +
+              (emp.pin ? "" : bloqueInvitacionHTML(emp)) +
+              '<div class="form-botones">' +
+              '<button type="button" class="btn-guardar">Guardar</button>' +
+              '<button type="button" class="btn-reset-pin' + (resetArmadoId === emp.id ? " armado" : "") + '">' +
+              (resetArmadoId === emp.id ? "¿Seguro? Pulsa otra vez para resetear el PIN" : "Resetear PIN") + '</button>' +
+              '<button type="button" class="btn-borrar-emp' + (borrarArmadoId === emp.id ? " armado" : "") + '">' +
+              (borrarArmadoId === emp.id ? "¿Seguro? Pulsa otra vez para borrar" : "Borrar empleado") + '</button>' +
+              '</div></div>';
+
+            var btnGuardar = card.querySelector(".btn-guardar");
+            var btnReset = card.querySelector(".btn-reset-pin");
+            var btnBorrar = card.querySelector(".btn-borrar-emp");
+            var btnInvitacion = card.querySelector(".btn-invitacion");
+            var errorEl = card.querySelector(".form-error");
+
+            if (btnInvitacion) {
+              btnInvitacion.addEventListener("click", function () { enviarInvitacion(emp); });
+            }
+
+            // Horario: al cambiar el turno de un día se muestran sus horas; los botones
+            // de semana rellenan de lunes a viernes. Nada se guarda hasta pulsar «Guardar».
+            var filasHorario = card.querySelectorAll(".horario-dia");
+            for (var fh = 0; fh < filasHorario.length; fh++) {
+              (function (fila) {
+                var selTipo = fila.querySelector('[data-h="tipo"]');
+                selTipo.addEventListener("change", function () { aplicarTipoFila(fila, selTipo.value, true); });
+              })(filasHorario[fh]);
+            }
+            var btnsSemana = card.querySelectorAll(".btn-semana");
+            for (var bs = 0; bs < btnsSemana.length; bs++) {
+              (function (btn) {
+                btn.addEventListener("click", function () {
+                  var modo = btn.getAttribute("data-semana");
+                  for (var i = 0; i < filasHorario.length; i++) {
+                    var fila = filasHorario[i];
+                    var dia = parseInt(fila.getAttribute("data-dia"), 10);
+                    var selTipo = fila.querySelector('[data-h="tipo"]');
+                    selTipo.value = (dia >= 1 && dia <= 5) ? modo : "";
+                    aplicarTipoFila(fila, selTipo.value, true);
+                  }
+                });
+              })(btnsSemana[bs]);
+            }
+
+            btnGuardar.addEventListener("click", function () {
+              var nombre = card.querySelector('[data-campo="nombre"]').value.replace(/^\s+|\s+$/g, "");
+              var puesto = card.querySelector('[data-campo="puesto"]').value.replace(/^\s+|\s+$/g, "");
+              var correo = card.querySelector('[data-campo="correo"]').value.replace(/^\s+|\s+$/g, "");
+              if (!nombre) {
+                errorEl.textContent = "Escribe el nombre del empleado.";
+                errorEl.className = "form-error visible";
+                return;
+              }
+              var horasVal = parseFloat(card.querySelector('[data-campo="horas"]').value);
+              if (isNaN(horasVal) || horasVal <= 0 || horasVal > 24) {
+                errorEl.textContent = "Las horas de contrato tienen que ser un número mayor que 0: 8, 6, 4…";
+                errorEl.className = "form-error visible";
+                return;
+              }
+              // Leer el horario semanal de la tarjeta: solo se guardan los días con turno.
+              var horarioNuevo = {};
+              var horarioError = "";
+              var filasH = card.querySelectorAll(".horario-dia");
+              for (var fi = 0; fi < filasH.length && !horarioError; fi++) {
+                var filaH = filasH[fi];
+                var diaH = filaH.getAttribute("data-dia");
+                var tipoH = filaH.querySelector('[data-h="tipo"]').value;
+                if (!tipoH) continue;
+                var e1H = filaH.querySelector('[data-h="e1"]').value;
+                var s1H = filaH.querySelector('[data-h="s1"]').value;
+                var mE1 = minutosDeHora(e1H), mS1 = minutosDeHora(s1H);
+                if (mE1 === null || mS1 === null || mS1 <= mE1) {
+                  horarioError = "Revisa el horario del " + DIAS_NOMBRE[parseInt(diaH, 10)] + ": pon la hora de entrada y una salida posterior.";
+                  break;
+                }
+                var regH = { tipo: tipoH, e1: e1H, s1: s1H, e2: "", s2: "" };
+                if (tipoH === "P") {
+                  var e2H = filaH.querySelector('[data-h="e2"]').value;
+                  var s2H = filaH.querySelector('[data-h="s2"]').value;
+                  var mE2 = minutosDeHora(e2H), mS2 = minutosDeHora(s2H);
+                  if (mE2 === null || mS2 === null || mS2 <= mE2 || mE2 < mS1) {
+                    horarioError = "Revisa el turno de tarde del " + DIAS_NOMBRE[parseInt(diaH, 10)] + ": entra después de la salida de la mañana y sal después de entrar.";
+                    break;
+                  }
+                  regH.e2 = e2H;
+                  regH.s2 = s2H;
+                }
+                horarioNuevo[diaH] = regH;
+              }
+              if (horarioError) {
+                errorEl.textContent = horarioError;
+                errorEl.className = "form-error visible";
+                return;
+              }
+              // Los fichajes van ligados al id del empleado: cambiar nombre o puesto no los toca.
+              // El PIN no se toca aquí: lo crea y lo cambia el propio empleado, el jefe nunca lo ve.
+              emp.nombre = nombre;
+              emp.puesto = puesto;
+              emp.correo = correo;
+              emp.horasContrato = horasVal;
+              emp.horario = horarioNuevo;
+              guardarAjustes();
+              notasGuardado[emp.id] = "✔ Cambios guardados: ya se ven en la lista.";
+              pintar();
+            });
+
+            btnReset.addEventListener("click", function () {
+              if (!emp.pin) {
+                notasGuardado[emp.id] = "Este empleado todavía no ha creado su PIN: lo creará la primera vez que entre a fichar.";
+                pintarEmpleadosAdmin();
+                return;
+              }
+              if (resetArmadoId !== emp.id) {
+                resetArmadoId = emp.id;
+                if (resetArmadoTimer) clearTimeout(resetArmadoTimer);
+                resetArmadoTimer = setTimeout(function () { resetArmadoId = null; pintarEmpleadosAdmin(); }, 4000);
+                pintarEmpleadosAdmin();
+                return;
+              }
+              if (resetArmadoTimer) clearTimeout(resetArmadoTimer);
+              resetArmadoId = null;
+              // Resetear deja el PIN vacío: el empleado crea uno nuevo al entrar. El jefe nunca ve el PIN.
+              emp.pin = "";
+              guardarAjustes();
+              if (fichajeId === emp.id) fichajeId = null;
+              if (empleadoActual === emp.id) {
+                pinFicharTecleado = "";
+                cambiandoPin = false;
+                pinTemporal = "";
+                pinPasoCrear = 1;
+                pinPasoCambiar = "actual";
+              }
+              notasGuardado[emp.id] = "✔ PIN reseteado: el empleado creará uno nuevo la próxima vez que entre a fichar.";
+              pintar();
+            });
+
+            btnBorrar.addEventListener("click", function () {
+              if (borrarArmadoId !== emp.id) {
+                borrarArmadoId = emp.id;
+                if (borrarArmadoTimer) clearTimeout(borrarArmadoTimer);
+                borrarArmadoTimer = setTimeout(function () { borrarArmadoId = null; pintarEmpleadosAdmin(); }, 4000);
+                pintarEmpleadosAdmin();
+                return;
+              }
+              if (borrarArmadoTimer) clearTimeout(borrarArmadoTimer);
+              borrarArmadoId = null;
+              ajustes.empleados = ajustes.empleados.filter(function (e) { return e.id !== emp.id; });
+              delete datos[emp.id];
+              delete notasGuardado[emp.id];
+              guardarAjustes();
+              guardarFichajes();
+              if (empleadoActual === emp.id) empleadoActual = null;
+              if (fichajeId === emp.id) fichajeId = null;
+              cambiandoPin = false;
+              pinTemporal = "";
+              pinPasoCrear = 1;
+              pinPasoCambiar = "actual";
+              pintar();
+            });
+
+            cont.appendChild(card);
+          });
+          if (!ajustes.empleados.length) {
+            cont.innerHTML = '<div class="admin-card"><p class="vacio">No hay empleados dados de alta.</p></div>';
+          }
+        }
+
+        function pintarAdmin() {
+          document.getElementById("aviso-pin").hidden = !(ajustes.pin === "0000" && !avisoPinDescartado);
+          document.getElementById("pin-ok").hidden = !pinRecienCambiado;
+          pintarRegistros();
+          pintarDescargas();
+          pintarEmpresaAdmin();
+          if (!hayFocoEnAdmin()) pintarEmpleadosAdmin();
+        }
+
+        /* ---------- Mi empresa: portada y formulario ----------
+           El nombre y el logo salen arriba en Fichar. Sin ninguno de los dos,
+           la portada queda como siempre (el bloque ni se ve). */
+        function pintarPortadaEmpresa() {
+          var nombre = (ajustes.empresa.nombre || "").replace(/^\s+|\s+$/g, "");
+          var logo = ajustes.empresa.logo || "";
+          var bloque = document.getElementById("empresa-portada");
+          bloque.hidden = !(nombre || logo);
+          var img = document.getElementById("empresa-logo");
+          img.hidden = !logo;
+          if (logo && img.getAttribute("src") !== logo) img.src = logo;
+          if (!logo) img.removeAttribute("src");
+          document.getElementById("empresa-nombre").textContent = nombre;
+        }
+        var logoPendiente = null; // null: sin cambios; texto: logo nuevo aún sin guardar
+        function pintarEmpresaAdmin() {
+          var inp = document.getElementById("empresa-nombre-input");
+          if (document.activeElement !== inp) inp.value = ajustes.empresa.nombre || "";
+          var logoMostrar = logoPendiente !== null ? logoPendiente : (ajustes.empresa.logo || "");
+          var previa = document.getElementById("empresa-previa");
+          previa.hidden = !logoMostrar;
+          if (logoMostrar) document.getElementById("empresa-previa-img").src = logoMostrar;
+          document.getElementById("btn-quitar-logo").style.display = (logoMostrar || ajustes.empresa.logo) ? "" : "none";
+        }
+
+        function pintar() { pintarPortadaEmpresa(); pintarEmpleado(); if (desbloqueado) pintarAdmin(); }
+
+        /* ---------- Vistas y puerta con PIN ---------- */
+        function mostrarVista(cual) {
+          pararCamara();
+          if (cual === "admin" && !desbloqueado) cual = "pin";
+          document.getElementById("vista-empleado").hidden = cual !== "empleado";
+          document.getElementById("vista-pin").hidden = cual !== "pin";
+          document.getElementById("vista-admin").hidden = cual !== "admin";
+          document.getElementById("tab-empleado").setAttribute("aria-selected", cual === "empleado" ? "true" : "false");
+          document.getElementById("tab-admin").setAttribute("aria-selected", cual === "empleado" ? "false" : "true");
+          if (cual === "admin") pintarAdmin();
+        }
+
+        function pintarPin() {
+          var puntos = document.getElementById("pin-puntos").children;
+          for (var i = 0; i < puntos.length; i++) {
+            puntos[i].className = "pin-punto" + (i < pinTecleado.length ? " lleno" : "");
+          }
+        }
+        function pinPulsar(digito) {
+          document.getElementById("pin-error").className = "pin-error";
+          if (pinTecleado.length >= 4) return;
+          pinTecleado += digito;
+          pintarPin();
+          if (pinTecleado.length === 4) {
+            if (pinTecleado === ajustes.pin) {
+              desbloqueado = true;
+              pinTecleado = "";
+              pintarPin();
+              pintar();
+              mostrarVista("admin");
+            } else {
+              pinTecleado = "";
+              pintarPin();
+              document.getElementById("pin-error").className = "pin-error visible";
+            }
+          }
+        }
+
+        /* ---------- Secciones plegables de Administración: cabecera con ▸/▾ ---------- */
+        var cabPlegables = document.querySelectorAll(".cab-plegable");
+        for (var cp = 0; cp < cabPlegables.length; cp++) {
+          (function (btn) {
+            btn.addEventListener("click", function () {
+              var cuerpo = document.getElementById(btn.getAttribute("aria-controls"));
+              var abierto = btn.getAttribute("aria-expanded") === "true";
+              btn.setAttribute("aria-expanded", abierto ? "false" : "true");
+              btn.querySelector(".flecha").textContent = abierto ? "▸" : "▾";
+              if (cuerpo) cuerpo.hidden = abierto;
+            });
+          })(cabPlegables[cp]);
+        }
+
+        document.getElementById("tab-empleado").addEventListener("click", function () { mostrarVista("empleado"); });
+        document.getElementById("tab-admin").addEventListener("click", function () { mostrarVista("admin"); });
+        document.getElementById("btn-volver-fichar").addEventListener("click", function () {
+          pinTecleado = "";
+          pintarPin();
+          document.getElementById("pin-error").className = "pin-error";
+          mostrarVista("empleado");
+        });
+        var teclas = document.getElementById("teclado").querySelectorAll("[data-digito]");
+        for (var t = 0; t < teclas.length; t++) {
+          (function (btn) {
+            btn.addEventListener("click", function () { pinPulsar(btn.getAttribute("data-digito")); });
+          })(teclas[t]);
+        }
+        document.getElementById("pin-borrar").addEventListener("click", function () {
+          pinTecleado = pinTecleado.slice(0, -1);
+          document.getElementById("pin-error").className = "pin-error";
+          pintarPin();
+        });
+
+        /* ---------- PIN de fichaje de cada trabajador ---------- */
+        function pintarPinFichar() {
+          var puntos = document.getElementById("fichar-pin-puntos").children;
+          for (var i = 0; i < puntos.length; i++) {
+            puntos[i].className = "pin-punto" + (i < pinFicharTecleado.length ? " lleno" : "");
+          }
+        }
+        function pintarTextosPinFichar(emp) {
+          var titulo = document.getElementById("fichar-pin-titulo");
+          var texto = document.getElementById("fichar-pin-texto");
+          var ayuda = document.getElementById("fichar-pin-ayuda");
+          var nombre = emp.nombre.split(" ")[0];
+          if (pinModo === "crear") {
+            titulo.textContent = "2. Crea tu PIN";
+            texto.textContent = pinPasoCrear === 1
+              ? "Hola, " + nombre + ". Crea tu PIN de 4 cifras"
+              : "Repite tu PIN para confirmar";
+            ayuda.textContent = "Este PIN lo eliges tú y solo lo sabes tú. Lo necesitarás cada vez que fiches.";
+          } else if (pinModo === "cambiar") {
+            titulo.textContent = "2. Cambia tu PIN";
+            if (pinPasoCambiar === "actual") texto.textContent = "Escribe tu PIN actual";
+            else if (pinPasoCambiar === "nuevo1") texto.textContent = "Escribe tu PIN nuevo de 4 cifras";
+            else texto.textContent = "Repite tu PIN nuevo para confirmar";
+            ayuda.textContent = "El PIN nuevo lo eliges tú y solo lo sabes tú.";
+          } else {
+            titulo.textContent = "2. Escribe tu PIN";
+            texto.textContent = "Hola, " + nombre + ". Escribe tu PIN de 4 cifras para fichar";
+            ayuda.textContent = "Si lo has olvidado, el jefe puede resetearlo en Administración para que crees uno nuevo.";
+          }
+        }
+        function pinFicharPulsar(digito) {
+          var errorEl = document.getElementById("fichar-pin-error");
+          errorEl.className = "pin-error";
+          if (pinFicharTecleado.length >= 4) return;
+          pinFicharTecleado += digito;
+          pintarPinFichar();
+          if (pinFicharTecleado.length < 4) return;
+          var entrada = pinFicharTecleado;
+          pinFicharTecleado = "";
+          var emp = empleadoPorId(empleadoActual);
+          if (!emp) { pintarPinFichar(); return; }
+          function fallo(textoError) {
+            pintarPinFichar();
+            pintarTextosPinFichar(emp);
+            errorEl.textContent = textoError;
+            errorEl.className = "pin-error visible";
+          }
+          if (pinModo === "crear") {
+            if (pinPasoCrear === 1) {
+              pinTemporal = entrada;
+              pinPasoCrear = 2;
+              pintarPinFichar();
+              pintarTextosPinFichar(emp);
+              return;
+            }
+            if (entrada === pinTemporal) {
+              emp.pin = entrada;
+              guardarAjustes();
+              pinTemporal = "";
+              pinPasoCrear = 1;
+              pinModo = "entrar";
+              fichajeId = emp.id;
+              mensaje = "✔ Tu PIN ya está creado. A partir de ahora ficha con él.";
+              pintar();
+            } else {
+              pinTemporal = "";
+              pinPasoCrear = 1;
+              fallo("Los dos PIN no coinciden. Crea tu PIN otra vez.");
+            }
+            return;
+          }
+          if (pinModo === "cambiar") {
+            if (pinPasoCambiar === "actual") {
+              if (entrada === emp.pin) {
+                pinPasoCambiar = "nuevo1";
+                pintarPinFichar();
+                pintarTextosPinFichar(emp);
+              } else {
+                fallo("Ese no es tu PIN actual. Inténtalo de nuevo.");
+              }
+              return;
+            }
+            if (pinPasoCambiar === "nuevo1") {
+              pinTemporal = entrada;
+              pinPasoCambiar = "nuevo2";
+              pintarPinFichar();
+              pintarTextosPinFichar(emp);
+              return;
+            }
+            if (entrada === pinTemporal) {
+              emp.pin = entrada;
+              guardarAjustes();
+              pinTemporal = "";
+              pinPasoCambiar = "actual";
+              pinModo = "entrar";
+              cambiandoPin = false;
+              mensaje = "✔ Tu PIN ha cambiado. La próxima vez ficha con el PIN nuevo.";
+              pintar();
+            } else {
+              pinTemporal = "";
+              pinPasoCambiar = "nuevo1";
+              fallo("Los dos PIN nuevos no coinciden. Inténtalo otra vez.");
+            }
+            return;
+          }
+          // Modo entrar: el PIN ya existe y solo lo conoce el empleado.
+          if (entrada === emp.pin) {
+            fichajeId = emp.id;
+            pintarPinFichar();
+            pintar();
+          } else {
+            fallo("PIN incorrecto, inténtalo de nuevo");
+          }
+        }
+        var teclasFichar = document.getElementById("teclado-fichar").querySelectorAll("[data-fdigito]");
+        for (var f = 0; f < teclasFichar.length; f++) {
+          (function (btn) {
+            btn.addEventListener("click", function () { pinFicharPulsar(btn.getAttribute("data-fdigito")); });
+          })(teclasFichar[f]);
+        }
+        document.getElementById("fichar-pin-borrar").addEventListener("click", function () {
+          pinFicharTecleado = pinFicharTecleado.slice(0, -1);
+          document.getElementById("fichar-pin-error").className = "pin-error";
+          pintarPinFichar();
+        });
+        document.getElementById("btn-cambiar-mi-pin").addEventListener("click", function () {
+          var emp = empleadoPorId(empleadoActual);
+          if (!emp || fichajeId !== emp.id) return;
+          cambiandoPin = true;
+          pinModo = "cambiar";
+          pinPasoCambiar = "actual";
+          pinTemporal = "";
+          pinFicharTecleado = "";
+          document.getElementById("fichar-pin-error").className = "pin-error";
+          pintar();
+          try { document.getElementById("fichar-pin").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+        });
+        document.getElementById("fichar-pin-cancelar").addEventListener("click", function () {
+          cambiandoPin = false;
+          pinModo = "entrar";
+          pinPasoCambiar = "actual";
+          pinTemporal = "";
+          pinFicharTecleado = "";
+          document.getElementById("fichar-pin-error").className = "pin-error";
+          pintar();
+        });
+
+        /* ---------- Cambiar el PIN ---------- */
+        function pinValido(p) { return /^[0-9]{4}$/.test(p); }
+
+        function guardarPinDesde(nuevo1, nuevo2, errorEl, okEl) {
+          errorEl.className = "form-error";
+          if (okEl) okEl.className = "form-ok";
+          if (!pinValido(nuevo1)) {
+            errorEl.textContent = "El PIN nuevo tiene que tener 4 cifras.";
+            errorEl.className = "form-error visible";
+            return false;
+          }
+          if (nuevo1 !== nuevo2) {
+            errorEl.textContent = "El PIN nuevo y su repetición no coinciden. Escríbelo otra vez.";
+            errorEl.className = "form-error visible";
+            return false;
+          }
+          ajustes.pin = nuevo1;
+          guardarAjustes();
+          pinRecienCambiado = true;
+          avisoPinDescartado = true;
+          if (okEl) {
+            okEl.textContent = "✔ PIN cambiado y guardado.";
+            okEl.className = "form-ok visible";
+          }
+          return true;
+        }
+
+        document.getElementById("btn-guardar-pin-aviso").addEventListener("click", function () {
+          var ok = guardarPinDesde(
+            document.getElementById("pin-nuevo-1").value,
+            document.getElementById("pin-nuevo-2").value,
+            document.getElementById("aviso-pin-error"),
+            null
+          );
+          if (ok) {
+            document.getElementById("pin-nuevo-1").value = "";
+            document.getElementById("pin-nuevo-2").value = "";
+            pintarAdmin();
+          }
+        });
+        document.getElementById("btn-sin-cambiar").addEventListener("click", function () {
+          avisoPinDescartado = true;
+          pintarAdmin();
+        });
+        document.getElementById("btn-guardar-pin").addEventListener("click", function () {
+          var errorEl = document.getElementById("pin-cambio-error");
+          var okEl = document.getElementById("pin-cambio-ok");
+          errorEl.className = "form-error";
+          okEl.className = "form-ok";
+          if (document.getElementById("pin-actual").value !== ajustes.pin) {
+            errorEl.textContent = "El PIN actual no es correcto.";
+            errorEl.className = "form-error visible";
+            return;
+          }
+          var ok = guardarPinDesde(
+            document.getElementById("pin-cambio-1").value,
+            document.getElementById("pin-cambio-2").value,
+            errorEl,
+            okEl
+          );
+          if (ok) {
+            document.getElementById("pin-actual").value = "";
+            document.getElementById("pin-cambio-1").value = "";
+            document.getElementById("pin-cambio-2").value = "";
+            pintarAdmin();
+          }
+        });
+
+        /* ---------- Añadir empleado ---------- */
+        document.getElementById("btn-invitacion-nuevo").addEventListener("click", function () {
+          enviarInvitacion(empleadoPorId(ultimoAnadidoId));
+        });
+        document.getElementById("btn-anadir").addEventListener("click", function () {
+          var errorEl = document.getElementById("nuevo-error");
+          var okEl = document.getElementById("nuevo-ok");
+          errorEl.className = "form-error";
+          okEl.className = "form-ok";
+          document.getElementById("nuevo-invitacion").hidden = true;
+          var nombre = document.getElementById("nuevo-nombre").value.replace(/^\s+|\s+$/g, "");
+          var puesto = document.getElementById("nuevo-puesto").value.replace(/^\s+|\s+$/g, "");
+          var correo = document.getElementById("nuevo-correo").value.replace(/^\s+|\s+$/g, "");
+          if (!nombre) {
+            errorEl.textContent = "Escribe el nombre del empleado nuevo.";
+            errorEl.className = "form-error visible";
+            return;
+          }
+          var horasNuevo = parseFloat(document.getElementById("nuevo-horas").value);
+          if (isNaN(horasNuevo) || horasNuevo <= 0 || horasNuevo > 24) {
+            errorEl.textContent = "Las horas de contrato tienen que ser un número mayor que 0: 8, 6, 4…";
+            errorEl.className = "form-error visible";
+            return;
+          }
+          // Sin PIN: lo crea el propio empleado la primera vez que entra a fichar.
+          // Sin horario: se pone después en su tarjeta, si lo tiene.
+          var nuevo = { id: "emp" + Date.now(), nombre: nombre, puesto: puesto, correo: correo, pin: "", horasContrato: horasNuevo, horario: {} };
+          ajustes.empleados.push(nuevo);
+          guardarAjustes();
+          notasGuardado[nuevo.id] = "✔ Empleado añadido y guardado.";
+          document.getElementById("nuevo-nombre").value = "";
+          document.getElementById("nuevo-puesto").value = "";
+          document.getElementById("nuevo-correo").value = "";
+          document.getElementById("nuevo-horas").value = "8";
+          okEl.textContent = "✔ " + nombre + " ya está en la lista de empleados. Creará su PIN la primera vez que entre a fichar.";
+          okEl.className = "form-ok visible";
+          // La invitación queda a la vista justo tras guardar: un toque y el jefe la manda desde su correo.
+          ultimoAnadidoId = nuevo.id;
+          document.getElementById("nuevo-invitacion-texto").textContent = AVISO_INVITACION +
+            (correo ? "" : " Este empleado no tiene correo guardado: escribe su correo en su tarjeta de arriba y pulsa «Guardar» para poder enviarle la invitación.");
+          document.getElementById("btn-invitacion-nuevo").hidden = !correo;
+          document.getElementById("nuevo-invitacion").hidden = false;
+          pintar();
+        });
+
+        /* ---------- Mi empresa: subir logo, guardar y quitar ----------
+           El logo se reduce a 420 px como máximo antes de guardarlo, para que quepa
+           en el almacenamiento de este aparato junto a los demás datos. */
+        function leerLogo(archivo, cb) {
+          var lector = new FileReader();
+          lector.onload = function () {
+            var img = new Image();
+            img.onload = function () {
+              var max = 420;
+              var escala = Math.min(1, max / Math.max(img.width, img.height));
+              var w = Math.max(1, Math.round(img.width * escala));
+              var h = Math.max(1, Math.round(img.height * escala));
+              var canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              var ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, w, h);
+              var url = canvas.toDataURL(archivo.type === "image/jpeg" ? "image/jpeg" : "image/png", 0.87);
+              if (url.length > 1500000) {
+                // Si aun así pesa demasiado, se pasa a JPEG con fondo blanco.
+                ctx.fillStyle = "#FFFFFF";
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                url = canvas.toDataURL("image/jpeg", 0.87);
+              }
+              cb(url);
+            };
+            img.onerror = function () { cb(null); };
+            img.src = lector.result;
+          };
+          lector.onerror = function () { cb(null); };
+          lector.readAsDataURL(archivo);
+        }
+        document.getElementById("empresa-logo-input").addEventListener("change", function () {
+          var errorEl = document.getElementById("empresa-error");
+          var okEl = document.getElementById("empresa-ok");
+          errorEl.className = "form-error";
+          okEl.className = "form-ok";
+          var archivo = this.files && this.files[0];
+          if (!archivo) return;
+          leerLogo(archivo, function (url) {
+            if (!url) {
+              errorEl.textContent = "No se ha podido leer esa imagen. Prueba con otra.";
+              errorEl.className = "form-error visible";
+              return;
+            }
+            logoPendiente = url;
+            pintarEmpresaAdmin();
+            okEl.textContent = "Logo listo: pulsa «Guardar» para guardarlo.";
+            okEl.className = "form-ok visible";
+          });
+        });
+        document.getElementById("btn-guardar-empresa").addEventListener("click", function () {
+          var errorEl = document.getElementById("empresa-error");
+          var okEl = document.getElementById("empresa-ok");
+          errorEl.className = "form-error";
+          okEl.className = "form-ok";
+          ajustes.empresa.nombre = document.getElementById("empresa-nombre-input").value.replace(/^\s+|\s+$/g, "");
+          if (logoPendiente !== null) {
+            ajustes.empresa.logo = logoPendiente;
+            logoPendiente = null;
+          }
+          if (!guardarAjustes()) {
+            errorEl.textContent = "No se ha podido guardar: el logo ocupa demasiado en este aparato. Prueba con una imagen más sencilla.";
+            errorEl.className = "form-error visible";
+            return;
+          }
+          okEl.textContent = "✔ Empresa guardada: ya se ve en la portada de Fichar.";
+          okEl.className = "form-ok visible";
+          pintar();
+        });
+        document.getElementById("btn-quitar-logo").addEventListener("click", function () {
+          var errorEl = document.getElementById("empresa-error");
+          var okEl = document.getElementById("empresa-ok");
+          errorEl.className = "form-error";
+          logoPendiente = null;
+          ajustes.empresa.logo = "";
+          guardarAjustes();
+          document.getElementById("empresa-logo-input").value = "";
+          okEl.textContent = "✔ Logo quitado.";
+          okEl.className = "form-ok visible";
+          pintar();
+        });
+
+        /* ---------- Desplegable «¿Quién eres?» ---------- */
+        document.getElementById("sel-empleado").addEventListener("change", function () {
+          empleadoActual = this.value ? this.value : null;
+          mensaje = "";
+          pinFicharTecleado = "";
+          cambiandoPin = false;
+          pinTemporal = "";
+          pinPasoCrear = 1;
+          pinPasoCambiar = "actual";
+          document.getElementById("fichar-pin-error").className = "pin-error";
+          pintar();
+        });
+
+        /* ---------- Botones de fichaje ---------- */
+        document.getElementById("btn-entrar").addEventListener("click", function () { fichar("entrada"); });
+
+        /* ---------- Generador de códigos QR real (modo byte, corrección M, versiones 1 a 6) ---------- */
+        var QRGen = (function () {
+          var EXP = [], LOG = [];
+          (function () {
+            var x = 1;
+            for (var i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11D; }
+            for (var j = 255; j < 512; j++) EXP[j] = EXP[j - 255];
+          })();
+          function gfMul(a, b) { return a && b ? EXP[LOG[a] + LOG[b]] : 0; }
+          function rsDivisor(grado) {
+            var r = [];
+            for (var i = 0; i < grado; i++) r.push(0);
+            r[grado - 1] = 1;
+            var raiz = 1;
+            for (var i = 0; i < grado; i++) {
+              for (var j = 0; j < r.length; j++) {
+                r[j] = gfMul(r[j], raiz);
+                if (j + 1 < r.length) r[j] ^= r[j + 1];
+              }
+              raiz = gfMul(raiz, 0x02);
+            }
+            return r;
+          }
+          function rsResto(datos, div) {
+            var r = [];
+            for (var i = 0; i < div.length; i++) r.push(0);
+            for (var i = 0; i < datos.length; i++) {
+              var f = datos[i] ^ r.shift();
+              r.push(0);
+              for (var j = 0; j < div.length; j++) r[j] ^= gfMul(div[j], f);
+            }
+            return r;
+          }
+          var TABLA_M = [null,
+            { ec: 10, bloques: [[1, 16]] },
+            { ec: 16, bloques: [[1, 28]] },
+            { ec: 26, bloques: [[1, 44]] },
+            { ec: 18, bloques: [[2, 32]] },
+            { ec: 24, bloques: [[2, 43]] },
+            { ec: 16, bloques: [[4, 27]] }
+          ];
+          var CENTROS = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34]];
+          var RESTOS = [0, 0, 7, 7, 7, 7, 7];
+          function bytesUtf8(s) {
+            var out = [];
+            for (var i = 0; i < s.length; i++) {
+              var c = s.charCodeAt(i);
+              if (c < 0x80) out.push(c);
+              else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 0x3F));
+              else out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F));
+            }
+            return out;
+          }
+          function bitsDatosFinales(bytes, version, info) {
+            var totalDatos = 0, g, c;
+            for (g = 0; g < info.bloques.length; g++) totalDatos += info.bloques[g][0] * info.bloques[g][1];
+            var capBits = totalDatos * 8;
+            var bits = [];
+            function empujar(valor, n) { for (var i = n - 1; i >= 0; i--) bits.push((valor >>> i) & 1); }
+            empujar(4, 4);
+            empujar(bytes.length, 8);
+            for (var i = 0; i < bytes.length; i++) empujar(bytes[i], 8);
+            empujar(0, Math.min(4, capBits - bits.length));
+            empujar(0, (8 - (bits.length % 8)) % 8);
+            for (var pad = 0xEC; bits.length < capBits; pad ^= 0xFD) empujar(pad, 8);
+            var datosBytes = [];
+            for (var k = 0; k < bits.length; k += 8) {
+              var b = 0;
+              for (var j = 0; j < 8; j++) b = (b << 1) | bits[k + j];
+              datosBytes.push(b);
+            }
+            var bloquesD = [], bloquesE = [], pos = 0;
+            var div = rsDivisor(info.ec);
+            for (g = 0; g < info.bloques.length; g++) {
+              for (c = 0; c < info.bloques[g][0]; c++) {
+                var bloque = datosBytes.slice(pos, pos + info.bloques[g][1]);
+                pos += info.bloques[g][1];
+                bloquesD.push(bloque);
+                bloquesE.push(rsResto(bloque, div));
+              }
+            }
+            var resultado = [];
+            var maxD = 0, maxE = 0, bi;
+            for (bi = 0; bi < bloquesD.length; bi++) { if (bloquesD[bi].length > maxD) maxD = bloquesD[bi].length; if (bloquesE[bi].length > maxE) maxE = bloquesE[bi].length; }
+            for (var i2 = 0; i2 < maxD; i2++) for (bi = 0; bi < bloquesD.length; bi++) if (i2 < bloquesD[bi].length) resultado.push(bloquesD[bi][i2]);
+            for (var i3 = 0; i3 < maxE; i3++) for (bi = 0; bi < bloquesE.length; bi++) if (i3 < bloquesE[bi].length) resultado.push(bloquesE[bi][i3]);
+            var bitsFin = [];
+            for (var q = 0; q < resultado.length; q++) for (var w = 7; w >= 0; w--) bitsFin.push((resultado[q] >>> w) & 1);
+            for (var r2 = 0; r2 < RESTOS[version]; r2++) bitsFin.push(0);
+            return bitsFin;
+          }
+          function bitsFormato(mascara) {
+            var datos = mascara;
+            var rem = datos;
+            for (var i = 0; i < 10; i++) rem = (rem << 1) ^ (((rem >>> 9) & 1) * 0x537);
+            return (((datos << 10) | rem) ^ 0x5412) & 0x7FFF;
+          }
+          function construirMatriz(version, bitsFin) {
+            var size = version * 4 + 17;
+            var modulos = [], esFuncion = [], x, y;
+            for (y = 0; y < size; y++) {
+              modulos.push([]); esFuncion.push([]);
+              for (x = 0; x < size; x++) { modulos[y].push(false); esFuncion[y].push(false); }
+            }
+            function setF(cx, cy, oscuro) {
+              if (0 <= cx && cx < size && 0 <= cy && cy < size) { modulos[cy][cx] = oscuro; esFuncion[cy][cx] = true; }
+            }
+            function dibujarFormato(mat, mascara) {
+              var bits = bitsFormato(mascara);
+              function bit(i) { return ((bits >>> i) & 1) === 1; }
+              function sf(cx, cy, v) { if (0 <= cx && cx < size && 0 <= cy && cy < size) mat[cy][cx] = v; }
+              var i;
+              for (i = 0; i <= 5; i++) sf(8, i, bit(i));
+              sf(8, 7, bit(6)); sf(8, 8, bit(7)); sf(7, 8, bit(8));
+              for (i = 9; i < 15; i++) sf(14 - i, 8, bit(i));
+              for (i = 0; i < 8; i++) sf(size - 1 - i, 8, bit(i));
+              for (i = 8; i < 15; i++) sf(8, size - 15 + i, bit(i));
+              sf(8, size - 8, true);
+            }
+            for (var i = 0; i < size; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+            function buscador(cx, cy) {
+              for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+                var d = Math.max(Math.abs(dx), Math.abs(dy));
+                setF(cx + dx, cy + dy, d !== 2 && d !== 4);
+              }
+            }
+            buscador(3, 3); buscador(size - 4, 3); buscador(3, size - 4);
+            var centros = CENTROS[version];
+            function alineacion(cx, cy) {
+              for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) {
+                var d = Math.max(Math.abs(dx), Math.abs(dy));
+                setF(cx + dx, cy + dy, d !== 1);
+              }
+            }
+            for (var a = 0; a < centros.length; a++) for (var b = 0; b < centros.length; b++) {
+              var esquina = (a === 0 && b === 0) || (a === 0 && b === centros.length - 1) || (a === centros.length - 1 && b === 0);
+              if (!esquina) alineacion(centros[a], centros[b]);
+            }
+            dibujarFormato(modulos, 0);
+            (function marcaFormato() {
+              var pos = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+              var i2;
+              for (i2 = 0; i2 < pos.length; i2++) esFuncion[pos[i2][1]][pos[i2][0]] = true;
+              for (i2 = 0; i2 < 8; i2++) esFuncion[8][size - 1 - i2] = true;
+              for (i2 = 8; i2 < 15; i2++) esFuncion[size - 15 + i2][8] = true;
+              esFuncion[size - 8][8] = true;
+            })();
+            var idx = 0;
+            for (var right = size - 1; right >= 1; right -= 2) {
+              if (right === 6) right = 5;
+              for (var vert = 0; vert < size; vert++) {
+                for (var j = 0; j < 2; j++) {
+                  var xx = right - j;
+                  var upward = ((right + 1) & 2) === 0;
+                  var yy = upward ? size - 1 - vert : vert;
+                  if (!esFuncion[yy][xx]) {
+                    modulos[yy][xx] = idx < bitsFin.length ? bitsFin[idx] === 1 : false;
+                    idx++;
+                  }
+                }
+              }
+            }
+            function mascaraInvierte(m, cx, cy) {
+              switch (m) {
+                case 0: return (cy + cx) % 2 === 0;
+                case 1: return cy % 2 === 0;
+                case 2: return cx % 3 === 0;
+                case 3: return (cy + cx) % 3 === 0;
+                case 4: return (Math.floor(cy / 2) + Math.floor(cx / 3)) % 2 === 0;
+                case 5: return (cx * cy) % 2 + (cx * cy) % 3 === 0;
+                case 6: return ((cx * cy) % 2 + (cx * cy) % 3) % 2 === 0;
+                default: return ((cy + cx) % 2 + (cx * cy) % 3) % 2 === 0;
+              }
+            }
+            function penalizacion(mat) {
+              var pen = 0, xx, yy;
+              function regla1(linea) {
+                var p = 0, color = linea[0], largo = 1;
+                for (var i = 1; i < linea.length; i++) {
+                  if (linea[i] === color) { largo++; }
+                  else { if (largo >= 5) p += 3 + (largo - 5); color = linea[i]; largo = 1; }
+                }
+                if (largo >= 5) p += 3 + (largo - 5);
+                return p;
+              }
+              for (yy = 0; yy < size; yy++) {
+                pen += regla1(mat[yy]);
+                var col = [];
+                for (xx = 0; xx < size; xx++) col.push(mat[xx][yy]);
+                pen += regla1(col);
+              }
+              for (yy = 0; yy < size - 1; yy++) for (xx = 0; xx < size - 1; xx++) {
+                var v = mat[yy][xx];
+                if (mat[yy][xx + 1] === v && mat[yy + 1][xx] === v && mat[yy + 1][xx + 1] === v) pen += 3;
+              }
+              function regla3(linea) {
+                var p = 0;
+                for (var i = 0; i + 7 <= linea.length; i++) {
+                  if (linea[i] && !linea[i + 1] && linea[i + 2] && linea[i + 3] && linea[i + 4] && !linea[i + 5] && linea[i + 6]) {
+                    var antes = i >= 4 && !linea[i - 1] && !linea[i - 2] && !linea[i - 3] && !linea[i - 4];
+                    var despues = i + 11 <= linea.length && !linea[i + 7] && !linea[i + 8] && !linea[i + 9] && !linea[i + 10];
+                    if (antes || despues) p += 40;
+                  }
+                }
+                return p;
+              }
+              for (yy = 0; yy < size; yy++) {
+                pen += regla3(mat[yy]);
+                var col2 = [];
+                for (xx = 0; xx < size; xx++) col2.push(mat[xx][yy]);
+                pen += regla3(col2);
+              }
+              var oscuros = 0;
+              for (yy = 0; yy < size; yy++) for (xx = 0; xx < size; xx++) if (mat[yy][xx]) oscuros++;
+              var total = size * size;
+              var k = Math.ceil(Math.abs(oscuros * 20 - total * 10) / total) - 1;
+              if (k > 0) pen += k * 10;
+              return pen;
+            }
+            var mejor = null, mejorPen = Infinity;
+            for (var m = 0; m < 8; m++) {
+              var copia = [];
+              for (y = 0; y < size; y++) {
+                copia.push([]);
+                for (x = 0; x < size; x++) {
+                  var v = modulos[y][x];
+                  if (!esFuncion[y][x] && mascaraInvierte(m, x, y)) v = !v;
+                  copia[y].push(v);
+                }
+              }
+              dibujarFormato(copia, m);
+              var p = penalizacion(copia);
+              if (p < mejorPen) { mejorPen = p; mejor = copia; }
+            }
+            return mejor;
+          }
+          function matrizDe(texto) {
+            var bytes = bytesUtf8(texto);
+            for (var version = 1; version <= 6; version++) {
+              var info = TABLA_M[version];
+              var totalDatos = 0;
+              for (var g = 0; g < info.bloques.length; g++) totalDatos += info.bloques[g][0] * info.bloques[g][1];
+              if (4 + 8 + bytes.length * 8 <= totalDatos * 8) {
+                return construirMatriz(version, bitsDatosFinales(bytes, version, info));
+              }
+            }
+            return null;
+          }
+          function svgDe(texto, anchoPx) {
+            var mat = matrizDe(texto);
+            if (!mat) return "";
+            var n = mat.length, quiet = 4, c = 10, total = (n + quiet * 2) * c;
+            var s = '<svg viewBox="0 0 ' + total + ' ' + total + '" width="' + anchoPx + '" height="' + anchoPx + '" role="img" aria-label="Código QR del local">';
+            s += '<rect width="' + total + '" height="' + total + '" fill="#FFFFFF"/>';
+            for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+              if (mat[y][x]) s += '<rect x="' + (x + quiet) * c + '" y="' + (y + quiet) * c + '" width="' + c + '" height="' + c + '" fill="#141414"/>';
+            }
+            s += "</svg>";
+            return s;
+          }
+          return { matrizDe: matrizDe, svgDe: svgDe };
+        })();
+
+        /* El QR del local se dibuja al cargar y queda siempre visible */
+        document.getElementById("qr-local").innerHTML = QRGen.svgDe("FICHAR-LOCAL-DEMO", 220);
+
+        /* ---------- Escanear con la cámara de verdad ---------- */
+        var scanStream = null, scanTimer = null, scanDetector = null, scanCanvas = null, scanOcupado = false, ultimoAjeno = "";
+        function errorScan(texto) {
+          var e = document.getElementById("scan-error");
+          e.textContent = texto;
+          e.className = texto ? "pin-error visible" : "pin-error";
+        }
+        function mostrarHecho(texto) {
+          var h = document.getElementById("qr-hecho");
+          h.textContent = texto;
+          h.hidden = false;
+        }
+        function pararCamara() {
+          if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+          if (scanStream) {
+            scanStream.getTracks().forEach(function (t) { t.stop(); });
+            scanStream = null;
+          }
+          var video = document.getElementById("scan-video");
+          if (video) video.srcObject = null;
+          var panel = document.getElementById("scan-panel");
+          if (panel) panel.hidden = true;
+        }
+        function valorLeido(valor) {
+          if (valor === "FICHAR-LOCAL-DEMO") {
+            pararCamara();
+            errorScan("");
+            mostrarHecho("✔ QR leído. Ahora elige tu nombre y escribe tu PIN.");
+            try { document.getElementById("sel-empleado").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+          } else if (valor && valor !== ultimoAjeno) {
+            ultimoAjeno = valor;
+            document.getElementById("scan-estado").textContent = "Ese QR no es el del local. Apunta al QR del local.";
+          }
+        }
+        function tickScan() {
+          if (!scanStream) return;
+          var video = document.getElementById("scan-video");
+          if (scanDetector) {
+            if (scanOcupado) return;
+            scanOcupado = true;
+            scanDetector.detect(video).then(function (codigos) {
+              scanOcupado = false;
+              if (codigos && codigos.length && codigos[0].rawValue) valorLeido(codigos[0].rawValue);
+            }).catch(function () { scanOcupado = false; });
+          } else if (typeof window.jsQR === "function") {
+            if (video.readyState < 2 || !video.videoWidth) return;
+            if (!scanCanvas) scanCanvas = document.createElement("canvas");
+            scanCanvas.width = video.videoWidth;
+            scanCanvas.height = video.videoHeight;
+            var ctx = scanCanvas.getContext("2d");
+            ctx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+            var img = ctx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+            var code = window.jsQR(img.data, img.width, img.height);
+            if (code && code.data) valorLeido(code.data);
+          }
+        }
+        document.getElementById("btn-escanear").addEventListener("click", function () {
+          errorScan("");
+          document.getElementById("qr-hecho").hidden = true;
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            errorScan("No se pudo abrir la cámara en este navegador. Usa el botón de abajo para seguir sin escanear.");
+            return;
+          }
+          var tieneDetector = ("BarcodeDetector" in window);
+          if (!tieneDetector && typeof window.jsQR !== "function") {
+            errorScan("Este navegador no lee QR, usa el botón de abajo para seguir sin escanear.");
+            return;
+          }
+          navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }).then(function (stream) {
+            scanStream = stream;
+            var video = document.getElementById("scan-video");
+            video.srcObject = stream;
+            document.getElementById("scan-panel").hidden = false;
+            document.getElementById("scan-estado").textContent = "Apunta al QR del local hasta que entre en el marco.";
+            ultimoAjeno = "";
+            var p = video.play();
+            if (p && p.catch) p.catch(function () {});
+            scanDetector = null;
+            if (tieneDetector) {
+              try { scanDetector = new BarcodeDetector({ formats: ["qr_code"] }); } catch (e) { scanDetector = null; }
+            }
+            if (!scanDetector && typeof window.jsQR !== "function") {
+              pararCamara();
+              errorScan("Este navegador no lee QR, usa el botón de abajo para seguir sin escanear.");
+              return;
+            }
+            scanTimer = setInterval(tickScan, 300);
+          }).catch(function () {
+            errorScan("No se pudo abrir la cámara. Revisa el permiso de la cámara o usa el botón de abajo para seguir sin escanear.");
+          });
+        });
+        document.getElementById("btn-detener-scan").addEventListener("click", function () { pararCamara(); });
+        document.getElementById("btn-manual").addEventListener("click", function () {
+          pararCamara();
+          errorScan("");
+          mostrarHecho("Sin escanear: elige tu nombre y escribe tu PIN para fichar.");
+          try { document.getElementById("sel-empleado").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+        });
+
+        /* ---------- Registros: descarga en Excel y CSV, y envío por correo ---------- */
+        // [xlsx]
+        function crc32(bytes) {
+          var tabla = crc32.tabla;
+          if (!tabla) {
+            tabla = [];
+            for (var n = 0; n < 256; n++) {
+              var c = n;
+              for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+              tabla[n] = c >>> 0;
+            }
+            crc32.tabla = tabla;
+          }
+          var crc = 0xFFFFFFFF;
+          for (var i = 0; i < bytes.length; i++) crc = tabla[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+          return (crc ^ 0xFFFFFFFF) >>> 0;
+        }
+        function zipGuardar(archivos) {
+          var salida = [];
+          function b16(v) { salida.push(v & 0xFF, (v >>> 8) & 0xFF); }
+          function b32(v) { salida.push(v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF); }
+          function bTexto(s) { for (var i = 0; i < s.length; i++) salida.push(s.charCodeAt(i) & 0xFF); }
+          function bBytes(arr) { for (var i = 0; i < arr.length; i++) salida.push(arr[i]); }
+          var ahora = new Date();
+          var horaDos = ((ahora.getHours() & 31) << 11) | ((ahora.getMinutes() & 63) << 5) | ((ahora.getSeconds() >> 1) & 31);
+          var fechaDos = (((ahora.getFullYear() - 1980) & 127) << 9) | (((ahora.getMonth() + 1) & 15) << 5) | (ahora.getDate() & 31);
+          var directorio = [];
+          archivos.forEach(function (a) {
+            var crc = crc32(a.datos);
+            var offset = salida.length;
+            b32(0x04034b50); b16(20); b16(0x0800); b16(0); b16(horaDos); b16(fechaDos);
+            b32(crc); b32(a.datos.length); b32(a.datos.length);
+            b16(a.nombre.length); b16(0);
+            bTexto(a.nombre);
+            bBytes(a.datos);
+            directorio.push({ nombre: a.nombre, crc: crc, tam: a.datos.length, offset: offset });
+          });
+          var inicioDir = salida.length;
+          directorio.forEach(function (d) {
+            b32(0x02014b50); b16(20); b16(20); b16(0x0800); b16(0); b16(horaDos); b16(fechaDos);
+            b32(d.crc); b32(d.tam); b32(d.tam);
+            b16(d.nombre.length); b16(0); b16(0); b16(0); b16(0); b32(0); b32(d.offset);
+            bTexto(d.nombre);
+          });
+          var tamDir = salida.length - inicioDir;
+          b32(0x06054b50); b16(0); b16(0); b16(directorio.length); b16(directorio.length);
+          b32(tamDir); b32(inicioDir); b16(0);
+          return new Uint8Array(salida);
+        }
+        function crearXLSX(filas) {
+          var enc = new TextEncoder();
+          var hoja = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+          filas.forEach(function (fila, i) {
+            hoja += '<row r="' + (i + 1) + '">';
+            fila.forEach(function (celda, j) {
+              hoja += '<c r="' + String.fromCharCode(65 + j) + (i + 1) + '" t="inlineStr"><is><t>' + esc(celda) + '</t></is></c>';
+            });
+            hoja += '</row>';
+          });
+          hoja += '</sheetData></worksheet>';
+          var tipos = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>';
+          var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+          var libro = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Registros" sheetId="1" r:id="rId1"/></sheets></workbook>';
+          var relsLibro = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
+          var zip = zipGuardar([
+            { nombre: "[Content_Types].xml", datos: enc.encode(tipos) },
+            { nombre: "_rels/.rels", datos: enc.encode(rels) },
+            { nombre: "xl/workbook.xml", datos: enc.encode(libro) },
+            { nombre: "xl/_rels/workbook.xml.rels", datos: enc.encode(relsLibro) },
+            { nombre: "xl/worksheets/sheet1.xml", datos: enc.encode(hoja) }
+          ]);
+          return new Blob([zip], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        }
+        // [/xlsx]
+
+        var ETIQUETAS_EXPORT = { entrada: "Entrada", pausa: "Pausa", volver: "Volver", salida: "Salida" };
+        function fechaLegible(clave) {
+          var p = String(clave).split("-");
+          return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : clave;
+        }
+        function registrosTodos() {
+          var filas = [];
+          Object.keys(datos).forEach(function (id) {
+            var emp = empleadoPorId(id);
+            var nombre = emp ? emp.nombre : "(empleado borrado)";
+            Object.keys(datos[id]).forEach(function (dia) {
+              datos[id][dia].forEach(function (e) {
+                filas.push({ fecha: dia, empleado: nombre, tipo: ETIQUETAS_EXPORT[e.tipo] || e.tipo, hora: horaTexto(e.t), t: e.t });
+              });
+            });
+          });
+          filas.sort(function (a, b) { return a.t - b.t; });
+          return filas;
+        }
+        function registrosEnRango() {
+          var desde = document.getElementById("reg-desde").value;
+          var hasta = document.getElementById("reg-hasta").value;
+          return registrosTodos().filter(function (f) {
+            return (!desde || f.fecha >= desde) && (!hasta || f.fecha <= hasta);
+          });
+        }
+        function pintarDescargas() {
+          var info = document.getElementById("reg-info");
+          if (!info) return;
+          var total = registrosTodos().length;
+          var filas = registrosEnRango();
+          var desde = document.getElementById("reg-desde").value;
+          var hasta = document.getElementById("reg-hasta").value;
+          if (total === 0) info.textContent = "Todavía no hay ningún registro guardado en este aparato. Cuando alguien fiche, aparecerá aquí.";
+          else if (filas.length === 0) info.textContent = "No hay registros entre el " + fechaLegible(desde) + " y el " + fechaLegible(hasta) + ": no hay nada que descargar en esas fechas. Prueba con otras fechas.";
+          else info.textContent = "Hay " + filas.length + (filas.length === 1 ? " registro" : " registros") + " entre el " + fechaLegible(desde) + " y el " + fechaLegible(hasta) + " (" + total + " en total en este aparato).";
+          var sin = filas.length === 0;
+          document.getElementById("btn-excel").disabled = sin;
+          document.getElementById("btn-csv").disabled = sin;
+          document.getElementById("btn-enviar-correo").disabled = sin;
+        }
+        function descargarBlob(blob, nombre) {
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = nombre;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        }
+        function filasExport() {
+          var filas = [["Fecha", "Empleado", "Tipo de fichaje", "Hora"]];
+          registrosEnRango().forEach(function (f) { filas.push([fechaLegible(f.fecha), f.empleado, f.tipo, f.hora]); });
+          return filas;
+        }
+        (function fechasPorDefecto() {
+          var hoy = new Date();
+          function dos(n) { return (n < 10 ? "0" : "") + n; }
+          var ultimoDia = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
+          document.getElementById("reg-desde").value = hoy.getFullYear() + "-" + dos(hoy.getMonth() + 1) + "-01";
+          document.getElementById("reg-hasta").value = hoy.getFullYear() + "-" + dos(hoy.getMonth() + 1) + "-" + dos(ultimoDia);
+        })();
+        ["reg-desde", "reg-hasta"].forEach(function (id) {
+          document.getElementById(id).addEventListener("change", pintarDescargas);
+        });
+        document.getElementById("btn-excel").addEventListener("click", function () {
+          descargarBlob(crearXLSX(filasExport()), "registros-fichaje.xlsx");
+        });
+        document.getElementById("btn-csv").addEventListener("click", function () {
+          var texto = filasExport().map(function (fila) {
+            return fila.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(",");
+          }).join("\r\n");
+          descargarBlob(new Blob(["\ufeff" + texto], { type: "text/csv;charset=utf-8" }), "registros-fichaje.csv");
+        });
+        document.getElementById("btn-enviar-correo").addEventListener("click", function () {
+          var errorEl = document.getElementById("reg-error");
+          errorEl.className = "form-error";
+          var correo = document.getElementById("reg-correo").value.replace(/^\s+|\s+$/g, "");
+          if (!correo || correo.indexOf("@") < 1) {
+            errorEl.textContent = "Escribe el correo al que lo quieres enviar.";
+            errorEl.className = "form-error visible";
+            return;
+          }
+          var desde = document.getElementById("reg-desde").value;
+          var hasta = document.getElementById("reg-hasta").value;
+          var filas = registrosEnRango();
+          if (!filas.length) {
+            errorEl.textContent = "No hay registros en esas fechas para enviar. Cambia las fechas.";
+            errorEl.className = "form-error visible";
+            return;
+          }
+          var porEmp = {};
+          filas.forEach(function (f) { porEmp[f.empleado] = (porEmp[f.empleado] || 0) + 1; });
+          var horasEmp = {};
+          Object.keys(datos).forEach(function (id) {
+            var emp = empleadoPorId(id);
+            var nombre = emp ? emp.nombre : "(empleado borrado)";
+            Object.keys(datos[id]).forEach(function (dia) {
+              if (dia < desde || dia > hasta) return;
+              var finDia = new Date(dia + "T23:59:59").getTime();
+              horasEmp[nombre] = (horasEmp[nombre] || 0) + trabajadoMs(datos[id][dia], Math.min(Date.now(), finDia));
+            });
+          });
+          var asunto = "Registros de fichaje del " + fechaLegible(desde) + " al " + fechaLegible(hasta);
+          var lineas = [];
+          lineas.push("Hola:");
+          lineas.push("");
+          lineas.push("Te envío los registros de fichaje del " + fechaLegible(desde) + " al " + fechaLegible(hasta) + ".");
+          lineas.push("En total hay " + filas.length + (filas.length === 1 ? " registro." : " registros."));
+          lineas.push("");
+          lineas.push("Resumen por empleado:");
+          Object.keys(porEmp).sort().forEach(function (nombre) {
+            lineas.push("- " + nombre + ": " + porEmp[nombre] + (porEmp[nombre] === 1 ? " fichaje" : " fichajes") + ", " + duracionTexto(horasEmp[nombre] || 0) + " trabajadas.");
+          });
+          lineas.push("");
+          lineas.push("Adjunta a este correo el archivo Excel descargado desde la app.");
+          var a = document.createElement("a");
+          a.href = "mailto:" + encodeURIComponent(correo) + "?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(lineas.join("\n"));
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        });
+        document.getElementById("btn-pausa").addEventListener("click", function () { fichar("pausa"); });
+        document.getElementById("btn-volver").addEventListener("click", function () { fichar("volver"); });
+        document.getElementById("btn-salir").addEventListener("click", function () { fichar("salida"); });
+
+        var reinicioArmado = false;
+        var btnReiniciar = document.getElementById("btn-reiniciar");
+        btnReiniciar.addEventListener("click", function () {
+          if (!reinicioArmado) {
+            reinicioArmado = true;
+            btnReiniciar.textContent = "¿Seguro? Pulsa otra vez para borrar los datos de prueba";
+            btnReiniciar.classList.add("armado");
+            setTimeout(function () {
+              reinicioArmado = false;
+              btnReiniciar.textContent = "Borrar datos de prueba";
+              btnReiniciar.classList.remove("armado");
+            }, 4000);
+            return;
+          }
+          datos = {};
+          guardarFichajes();
+          reinicioArmado = false;
+          btnReiniciar.textContent = "Borrar datos de prueba";
+          btnReiniciar.classList.remove("armado");
+          mensaje = "";
+          pintar();
+        });
+
+        function reloj() {
+          document.getElementById("reloj").textContent =
+            new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        }
+        reloj();
+        // Cada segundo: el reloj y, si hay un empleado fichando, su cuenta atrás en vivo
+        // y las horas de hoy. Solo se tocan esos textos, no se repinta la pantalla.
+        setInterval(function () {
+          reloj();
+          var emp = empleadoPorId(empleadoActual);
+          var zona = document.getElementById("fichar-zona");
+          if (emp && zona && !zona.hidden && fichajeId === emp.id && !cambiandoPin) {
+            pintarCuentaAtras(emp);
+            document.getElementById("total-hoy").textContent = duracionTexto(trabajadoMs(eventosDe(emp.id)));
+          }
+        }, 1000);
+        setInterval(pintar, 30000);
+        pintar();
+      })();
+    </script>
+  </body>
+</html>
