@@ -374,6 +374,7 @@
       .nota-final { margin-top: 12px; font-size: 16px; color: var(--ink-soft); }
       [hidden] { display: none !important; }
     </style>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
   <body>
     <main class="wrap">
@@ -650,6 +651,29 @@
         </div>
         </div>
 
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-google"><span>Google Drive</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-google" hidden>
+        <div class="tarjeta" style="margin-top:0;">
+          <p class="pin-ayuda" style="margin-bottom:16px;">Si entras con tu cuenta de Google, los fichajes se guardan también en tu Google Drive: una carpeta «Control horario» con la hoja «Control horario - Registros» y una copia de seguridad. Los datos de este aparato siguen siendo los que mandan; Drive es la copia de archivo que puedes abrir cuando quieras. Solo entra el jefe: los empleados fichan con su nombre y su PIN, sin Google.</p>
+          <div id="google-archivo" hidden>
+            <p class="pin-ayuda">Estás viendo la muestra desde un archivo descargado en este aparato, y así Google no puede entrar. Para usar Google Drive, abre la muestra desde su enlace web.</p>
+          </div>
+          <div id="google-desconectado">
+            <p class="pin-ayuda" id="google-ultima" style="margin-bottom:14px;" hidden></p>
+            <button type="button" class="fichar entrar" id="btn-google-entrar">Entrar con Google<small>Con tu cuenta de Google, la del jefe o la de la empresa</small></button>
+          </div>
+          <div id="google-conectado" hidden>
+            <p class="reg-info">Conectado como <strong id="google-email"></strong></p>
+            <div class="acciones">
+              <button type="button" class="fichar entrar" id="btn-google-guardar">Guardar ahora en Drive<small>Guarda la hoja de registros y la copia de seguridad ahora mismo</small></button>
+            </div>
+            <button type="button" class="btn-borrar-emp" id="btn-google-salir" style="margin:14px 0 0;">Desconectar</button>
+          </div>
+          <p class="form-ok" id="google-ok" role="status"></p>
+          <p class="form-error" id="google-error" role="alert"></p>
+        </div>
+        </div>
+
         <button type="button" class="reiniciar" id="btn-reiniciar">Borrar datos de prueba</button>
         <p class="nota-final">Al borrar, se eliminan todos los fichajes guardados en este dispositivo, para empezar de cero. Los empleados y el PIN se quedan como están.</p>
       </section>
@@ -734,6 +758,13 @@
         if (!ajustes.empresa || typeof ajustes.empresa !== "object") ajustes.empresa = { nombre: "", logo: "" };
         if (typeof ajustes.empresa.nombre !== "string") ajustes.empresa.nombre = "";
         if (typeof ajustes.empresa.logo !== "string") ajustes.empresa.logo = "";
+        // Google Drive: cuenta usada y archivos creados en el Drive del jefe (los ids se recuerdan
+        // para que cada guardado actualice los mismos archivos). La clave de acceso no se guarda:
+        // solo vive en memoria durante esta sesión.
+        if (!ajustes.google || typeof ajustes.google !== "object") ajustes.google = {};
+        ["email", "carpetaId", "hojaId", "jsonId", "ultimoGuardado"].forEach(function (k) {
+          if (typeof ajustes.google[k] !== "string") ajustes.google[k] = "";
+        });
         function esc(s) {
           return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         }
@@ -848,6 +879,7 @@
           var ahora = Date.now();
           datos[id][clave].push({ tipo: tipo, t: ahora });
           guardarFichajes();
+          googleTrasFichaje();
           var emp = empleadoPorId(id);
           var h = horaTexto(ahora);
           if (tipo === "entrada") mensaje = "✔ Entrada registrada a las " + h + ". Ya estás dentro, " + emp.nombre.split(" ")[0] + ".";
@@ -1325,6 +1357,7 @@
           pintarRegistros();
           pintarDescargas();
           pintarEmpresaAdmin();
+          pintarGoogle();
           if (!hayFocoEnAdmin()) pintarEmpleadosAdmin();
         }
 
@@ -1769,6 +1802,366 @@
           okEl.textContent = "✔ Logo quitado.";
           okEl.className = "form-ok visible";
           pintar();
+        });
+
+        /* ---------- Google Drive: entrada del jefe y guardado en su Drive ----------
+           El jefe entra una vez con su Google (Google Identity Services). Al conectar se crea
+           en su Drive la carpeta «Control horario», dentro la hoja «Control horario - Registros»
+           y la copia «control-horario-datos.json». Cada fichaje y el botón «Guardar ahora en
+           Drive» actualizan la hoja y la copia. Los datos de este aparato son siempre los que
+           mandan; Drive es solo la copia de archivo. La copia JSON no lleva los PIN de los
+           empleados: son solo suyos y el jefe nunca los ve, ni siquiera en su Drive. */
+        var GOOGLE_CLIENT_ID = "704836709347-nff77eqsavbfl620sobbbpri4nupjrfc.apps.googleusercontent.com";
+        var GOOGLE_SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets";
+        var googleToken = null;          // solo en memoria, nunca se guarda
+        var googleTokenExpira = 0;
+        var googleTokenClient = null;
+        var googleTokenResolve = null;
+        var googleTokenReject = null;
+        var googleGuardando = false;
+        var googlePendiente = false;
+        var googleIntentoSesion = false; // reconexión silenciosa: una sola vez por carga
+        var googleOkTexto = "";
+        var googleErrorTexto = "";
+
+        function pintarGoogle() {
+          var bloqueFuera = document.getElementById("google-desconectado");
+          if (!bloqueFuera) return;
+          var esArchivo = window.location.protocol === "file:";
+          var conectado = !!googleToken && !esArchivo;
+          document.getElementById("google-archivo").hidden = !esArchivo;
+          bloqueFuera.hidden = esArchivo || conectado;
+          document.getElementById("google-conectado").hidden = !conectado;
+          if (conectado) document.getElementById("google-email").textContent = ajustes.google.email || "";
+          var ultima = document.getElementById("google-ultima");
+          if (!conectado && !esArchivo && ajustes.google.email) {
+            ultima.hidden = false;
+            ultima.textContent = "Última cuenta usada en este aparato: " + ajustes.google.email + ". Pulsa «Entrar con Google» para volver a conectar.";
+          } else {
+            ultima.hidden = true;
+          }
+          var textoOk = googleOkTexto;
+          if (!textoOk && ajustes.google.ultimoGuardado) {
+            var f = new Date(ajustes.google.ultimoGuardado);
+            if (!isNaN(f.getTime())) textoOk = "Último guardado en Google Drive: " + f.toLocaleDateString("es-ES") + " a las " + horaTexto(f.getTime()) + ".";
+          }
+          var okEl = document.getElementById("google-ok");
+          okEl.textContent = textoOk;
+          okEl.className = "form-ok" + (textoOk ? " visible" : "");
+          var errEl = document.getElementById("google-error");
+          errEl.textContent = googleErrorTexto;
+          errEl.className = "form-error" + (googleErrorTexto ? " visible" : "");
+        }
+
+        function pedirTokenGoogle(silencioso) {
+          return new Promise(function (resolve, reject) {
+            if (!window.google || !google.accounts || !google.accounts.oauth2) { reject(new Error("sin-gis")); return; }
+            if (!googleTokenClient) {
+              googleTokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: GOOGLE_CLIENT_ID,
+                scope: GOOGLE_SCOPES,
+                callback: function (resp) {
+                  var res = googleTokenResolve, rej = googleTokenReject;
+                  googleTokenResolve = null; googleTokenReject = null;
+                  if (resp && resp.access_token) {
+                    googleToken = resp.access_token;
+                    googleTokenExpira = Date.now() + (parseInt(resp.expires_in, 10) || 3600) * 1000;
+                    if (res) res();
+                  } else if (rej) {
+                    rej(new Error((resp && resp.error) || "sin-token"));
+                  }
+                },
+                error_callback: function (err) {
+                  var rej = googleTokenReject;
+                  googleTokenResolve = null; googleTokenReject = null;
+                  if (rej) rej(new Error((err && err.type) || "error-google"));
+                }
+              });
+            }
+            googleTokenResolve = resolve;
+            googleTokenReject = reject;
+            try {
+              googleTokenClient.requestAccessToken(silencioso ? { prompt: "" } : {});
+            } catch (e) {
+              googleTokenResolve = null; googleTokenReject = null;
+              reject(e);
+            }
+          });
+        }
+        function asegurarTokenGoogle(silencioso) {
+          if (googleToken && Date.now() < googleTokenExpira - 60000) return Promise.resolve();
+          return pedirTokenGoogle(silencioso);
+        }
+        function mensajeErrorEntradaGoogle(e) {
+          var m = (e && e.message) || "";
+          if (m === "sin-gis") return "No se ha podido cargar el acceso de Google. Revisa la conexión a internet y recarga la página.";
+          if (m.indexOf("access_denied") >= 0 || m.indexOf("idpiframe") >= 0 || m.indexOf("popup") >= 0) {
+            return "Google no ha permitido la entrada. Esta muestra está en modo de pruebas en Google: solo pueden entrar las cuentas que el jefe haya añadido como usuarias de prueba en Google Cloud. Si has cerrado la ventana de Google, pulsa el botón otra vez.";
+          }
+          return "No se ha podido entrar con Google. Inténtalo otra vez.";
+        }
+
+        function googleApi(url, opciones) {
+          opciones = opciones || {};
+          var headers = opciones.headers || {};
+          headers["Authorization"] = "Bearer " + googleToken;
+          opciones.headers = headers;
+          return fetch(url, opciones).then(function (r) {
+            if (r.status === 401) { googleToken = null; googleTokenExpira = 0; throw new Error("sesion-caducada"); }
+            if (!r.ok) throw new Error("http-" + r.status);
+            if (r.status === 204) return null;
+            return r.json().catch(function () { return null; });
+          });
+        }
+        function existeArchivoGoogle(id) {
+          return googleApi("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "?fields=id")
+            .then(function () { return true; }, function () { return false; });
+        }
+        function buscarEnDriveGoogle(q) {
+          return googleApi("https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent(q) + "&fields=files(id,name)")
+            .then(function (res) { return (res && res.files) || []; });
+        }
+        function crearHojaGoogle() {
+          var g = ajustes.google;
+          return googleApi("https://sheets.googleapis.com/v4/spreadsheets?fields=spreadsheetId", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ properties: { title: "Control horario - Registros" }, sheets: [{ properties: { title: "Registros" } }] })
+          }).then(function (res) {
+            g.hojaId = res.spreadsheetId;
+            guardarAjustes();
+            return googleApi("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(g.hojaId) + "?fields=parents");
+          }).then(function (meta) {
+            var padres = (meta && meta.parents) || [];
+            var url = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(g.hojaId) +
+              "?addParents=" + encodeURIComponent(g.carpetaId) + "&fields=id";
+            if (padres.length) url += "&removeParents=" + encodeURIComponent(padres.join(","));
+            return googleApi(url, { method: "PATCH" });
+          });
+        }
+        // Crea lo que falte (carpeta, hoja y hueco para la copia) y olvida los ids que ya no
+        // existan en esta cuenta, para que reconectar con otra cuenta empiece limpio.
+        function asegurarArchivosGoogle() {
+          var g = ajustes.google;
+          var cadena = Promise.resolve();
+          if (g.carpetaId) {
+            cadena = cadena.then(function () {
+              return existeArchivoGoogle(g.carpetaId).then(function (ok) {
+                if (!ok) { g.carpetaId = ""; g.hojaId = ""; g.jsonId = ""; guardarAjustes(); }
+              });
+            });
+          }
+          cadena = cadena.then(function () {
+            if (g.carpetaId) return null;
+            return buscarEnDriveGoogle("name = 'Control horario' and mimeType = 'application/vnd.google-apps.folder' and trashed = false")
+              .then(function (files) {
+                if (files.length) { g.carpetaId = files[0].id; guardarAjustes(); return null; }
+                return googleApi("https://www.googleapis.com/drive/v3/files?fields=id", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ name: "Control horario", mimeType: "application/vnd.google-apps.folder" })
+                }).then(function (f) { g.carpetaId = f.id; guardarAjustes(); });
+              });
+          });
+          if (g.hojaId) {
+            cadena = cadena.then(function () {
+              return existeArchivoGoogle(g.hojaId).then(function (ok) { if (!ok) { g.hojaId = ""; guardarAjustes(); } });
+            });
+          }
+          cadena = cadena.then(function () {
+            if (g.hojaId) return null;
+            return buscarEnDriveGoogle("name = 'Control horario - Registros' and '" + g.carpetaId + "' in parents and trashed = false")
+              .then(function (files) {
+                if (files.length) { g.hojaId = files[0].id; guardarAjustes(); return null; }
+                return crearHojaGoogle();
+              });
+          });
+          if (g.jsonId) {
+            cadena = cadena.then(function () {
+              return existeArchivoGoogle(g.jsonId).then(function (ok) { if (!ok) { g.jsonId = ""; guardarAjustes(); } });
+            });
+          }
+          cadena = cadena.then(function () {
+            if (g.jsonId) return null;
+            return buscarEnDriveGoogle("name = 'control-horario-datos.json' and '" + g.carpetaId + "' in parents and trashed = false")
+              .then(function (files) { if (files.length) { g.jsonId = files[0].id; guardarAjustes(); } });
+          });
+          return cadena;
+        }
+
+        function filasHojaGoogle() {
+          var filas = [["Fecha", "Empleado", "Entrada", "Salida", "Pausas", "Horas trabajadas"]];
+          var dias = [];
+          Object.keys(datos).forEach(function (id) {
+            var emp = empleadoPorId(id);
+            var nombre = emp ? emp.nombre : "(empleado borrado)";
+            Object.keys(datos[id]).forEach(function (dia) {
+              dias.push({ dia: dia, nombre: nombre, eventos: datos[id][dia] });
+            });
+          });
+          dias.sort(function (a, b) {
+            if (a.dia !== b.dia) return a.dia < b.dia ? -1 : 1;
+            return a.nombre < b.nombre ? -1 : (a.nombre > b.nombre ? 1 : 0);
+          });
+          var hoy = hoyClave();
+          dias.forEach(function (d) {
+            var evs = d.eventos.slice().sort(function (a, b) { return a.t - b.t; });
+            var entrada = "", salida = "", pausas = [], pausaDesde = null;
+            evs.forEach(function (e) {
+              if (e.tipo === "entrada" && !entrada) entrada = horaTexto(e.t);
+              if (e.tipo === "salida") salida = horaTexto(e.t);
+              if (e.tipo === "pausa") pausaDesde = e.t;
+              if (e.tipo === "volver" && pausaDesde !== null) { pausas.push(horaTexto(pausaDesde) + "–" + horaTexto(e.t)); pausaDesde = null; }
+            });
+            if (pausaDesde !== null) pausas.push(horaTexto(pausaDesde) + "–…");
+            var hasta = d.dia === hoy ? Date.now() : new Date(d.dia + "T23:59:59").getTime();
+            filas.push([fechaLegible(d.dia), d.nombre, entrada, salida, pausas.join(", "), duracionTexto(trabajadoMs(evs, hasta))]);
+          });
+          return filas;
+        }
+        function actualizarHojaGoogle() {
+          var id = ajustes.google.hojaId;
+          return googleApi("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(id) + "/values/" + encodeURIComponent("Registros!A1:F1000") + ":clear", { method: "POST" })
+            .then(function () {
+              return googleApi("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(id) + "/values/" + encodeURIComponent("Registros!A1") + "?valueInputOption=RAW", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ range: "Registros!A1", majorDimension: "ROWS", values: filasHojaGoogle() })
+              });
+            });
+        }
+        function contenidoJSONGoogle() {
+          var empleados = ajustes.empleados.map(function (emp) {
+            var copia = {};
+            Object.keys(emp).forEach(function (k) { if (k !== "pin") copia[k] = emp[k]; });
+            copia.pinCreado = !!emp.pin;
+            return copia;
+          });
+          return JSON.stringify({
+            app: "Control horario — muestra",
+            guardado: new Date().toISOString(),
+            empresa: ajustes.empresa,
+            empleados: empleados,
+            fichajes: datos
+          }, null, 2);
+        }
+        function actualizarJSONGoogle() {
+          var g = ajustes.google;
+          var contenido = contenidoJSONGoogle();
+          if (g.jsonId) {
+            return googleApi("https://www.googleapis.com/upload/drive/v3/files/" + encodeURIComponent(g.jsonId) + "?uploadType=media", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: contenido
+            });
+          }
+          var boundary = "controlhorario" + Date.now();
+          var cuerpo = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
+            JSON.stringify({ name: "control-horario-datos.json", mimeType: "application/json", parents: [g.carpetaId] }) +
+            "\r\n--" + boundary + "\r\nContent-Type: application/json\r\n\r\n" + contenido +
+            "\r\n--" + boundary + "--";
+          return googleApi("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
+            method: "POST",
+            headers: { "Content-Type": "multipart/related; boundary=" + boundary },
+            body: cuerpo
+          }).then(function (res) { if (res && res.id) { g.jsonId = res.id; guardarAjustes(); } });
+        }
+
+        function guardarEnDrive() {
+          if (!googleToken) return Promise.resolve(false);
+          if (googleGuardando) { googlePendiente = true; return Promise.resolve(false); }
+          googleGuardando = true;
+          return asegurarArchivosGoogle()
+            .then(function () { return actualizarHojaGoogle(); })
+            .then(function () { return actualizarJSONGoogle(); })
+            .then(function () {
+              googleGuardando = false;
+              ajustes.google.ultimoGuardado = new Date().toISOString();
+              guardarAjustes();
+              googleErrorTexto = "";
+              googleOkTexto = "✔ Guardado en Google Drive a las " + horaTexto(Date.now()) + ".";
+              pintarGoogle();
+              if (googlePendiente) { googlePendiente = false; return guardarEnDrive(); }
+              return true;
+            })
+            .catch(function (e) {
+              googleGuardando = false;
+              googleOkTexto = "";
+              googleErrorTexto = (e && e.message === "sesion-caducada")
+                ? "La sesión de Google ha caducado. Pulsa «Entrar con Google» otra vez para seguir guardando en Drive. Los datos siguen guardados en este aparato."
+                : "No se ha podido guardar en Google Drive. Los datos siguen guardados en este aparato; inténtalo otra vez con «Guardar ahora en Drive».";
+              pintarGoogle();
+              return false;
+            });
+        }
+        // Tras entrar: saber qué cuenta es, crear lo que falte en su Drive y guardar todo.
+        function trasEntrarGoogle() {
+          return fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { "Authorization": "Bearer " + googleToken } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (info) {
+              if (info && info.email) { ajustes.google.email = info.email; guardarAjustes(); }
+            })
+            .catch(function () {})
+            .then(function () { return asegurarArchivosGoogle(); })
+            .then(function () { pintarGoogle(); return guardarEnDrive(); });
+        }
+        // Cada fichaje guarda también en Drive si Google está conectado; si la sesión se
+        // perdió al recargar, se intenta reconectar en silencio una sola vez por carga.
+        function googleTrasFichaje() {
+          if (window.location.protocol === "file:") return;
+          if (googleToken) { guardarEnDrive(); return; }
+          if (!ajustes.google.email || googleIntentoSesion) return;
+          googleIntentoSesion = true;
+          asegurarTokenGoogle(true).then(function () { return trasEntrarGoogle(); }).catch(function () {});
+        }
+        function iniciarGoogle() {
+          pintarGoogle();
+          if (window.location.protocol === "file:") return;
+          if (!ajustes.google.email) return;
+          var intentos = 0;
+          var espera = setInterval(function () {
+            intentos++;
+            if (window.google && google.accounts && google.accounts.oauth2) {
+              clearInterval(espera);
+              googleIntentoSesion = true;
+              asegurarTokenGoogle(true).then(function () { return trasEntrarGoogle(); }).catch(function () { pintarGoogle(); });
+            } else if (intentos > 20) {
+              clearInterval(espera);
+            }
+          }, 500);
+        }
+
+        document.getElementById("btn-google-entrar").addEventListener("click", function () {
+          googleOkTexto = "";
+          googleErrorTexto = "";
+          pintarGoogle();
+          asegurarTokenGoogle(false).then(function () {
+            return trasEntrarGoogle();
+          }).catch(function (e) {
+            googleErrorTexto = mensajeErrorEntradaGoogle(e);
+            pintarGoogle();
+          });
+        });
+        document.getElementById("btn-google-guardar").addEventListener("click", function () {
+          googleErrorTexto = "";
+          asegurarTokenGoogle(true).then(function () {
+            return guardarEnDrive();
+          }).catch(function () {
+            googleToken = null;
+            googleTokenExpira = 0;
+            googleErrorTexto = "La sesión de Google ha caducado. Pulsa «Entrar con Google» otra vez.";
+            pintarGoogle();
+          });
+        });
+        document.getElementById("btn-google-salir").addEventListener("click", function () {
+          if (googleToken && window.google && google.accounts && google.accounts.oauth2 && google.accounts.oauth2.revoke) {
+            try { google.accounts.oauth2.revoke(googleToken, function () {}); } catch (e) {}
+          }
+          googleToken = null;
+          googleTokenExpira = 0;
+          googleOkTexto = "";
+          googleErrorTexto = "";
+          pintarGoogle();
         });
 
         /* ---------- Desplegable «¿Quién eres?» ---------- */
@@ -2395,6 +2788,7 @@
         }, 1000);
         setInterval(pintar, 30000);
         pintar();
+        iniciarGoogle();
       })();
     </script>
   </body>
