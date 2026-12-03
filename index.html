@@ -53,7 +53,7 @@
       /* Cabecera: Fichar + reloj */
       .cabecera {
         display: grid;
-        grid-template-columns: 1.15fr .85fr;
+        grid-template-columns: 1fr;
         border-bottom: 1px solid var(--line);
         padding-bottom: 36px;
         margin-bottom: 28px;
@@ -66,11 +66,15 @@
         letter-spacing: -0.03em;
       }
       .cabecera .sub { margin: 16px 0 0; font-size: 19px; color: var(--ink-soft); max-width: 34ch; }
-      .cabecera .hora-bloque {
-        padding-left: 24px;
-        display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+      /* La hora del día va abajo del todo de la vista del empleado, no arriba:
+         lo primero que se ve al entrar son los tiempos de la jornada */
+      .hora-bloque.hora-abajo {
+        margin-top: 44px;
+        border-top: 1px solid var(--line);
+        padding-top: 24px;
+        display: flex; flex-direction: column; align-items: flex-start;
       }
-      .cabecera .hora-bloque .son { font-size: 17px; color: var(--ink-soft); margin-bottom: 6px; }
+      .hora-bloque .son { font-size: 17px; color: var(--ink-soft); margin-bottom: 6px; }
       .reloj {
         font-size: clamp(44px, 9.5vw, 66px);
         font-weight: 300;
@@ -81,7 +85,6 @@
       }
       @media (max-width: 620px) {
         .cabecera { grid-template-columns: 1fr; }
-        .cabecera .hora-bloque { padding-left: 0; margin-top: 24px; }
       }
 
       /* Pestañas Empleado / Administración */
@@ -357,29 +360,54 @@
       .modo-estado { font-size: 17px; font-weight: 700; color: var(--accent-text); }
       .modo-opcion:not(.activa) .modo-estado { color: var(--ink-soft); font-weight: 500; }
       .cuenta-atras { gap: 10px; }
-      /* Reloj digital de siete segmentos, tipo cuenta atrás de bomba:
-         panel oscuro, dígitos DSEG7 en rojo luminoso y segmentos apagados al fondo */
+      /* Los dos relojes digitales van con el mismo estilo que el resto de la página
+         (fondo, borde y letra de la skin elegida), sin panel negro:
+         la cuenta atrás lleva los números en rojo brillante, tipo neón, y el de lo
+         trabajado va normal, en el color de siempre, como el reloj de la hora del día */
       .ca-grande, .digital-bomba {
         display: block; position: relative; overflow: hidden;
         font-family: "DSEG7 Classic", "DSEG7Classic", "Orbitron", "IBM Plex Mono", monospace;
         font-size: clamp(34px, 10vw, 60px); font-weight: 700; line-height: 1;
         letter-spacing: 0.04em; font-variant-numeric: tabular-nums;
         text-align: center; white-space: nowrap;
-        background: linear-gradient(180deg, #1C1C1F 0%, #050506 55%, #101012 100%);
-        color: #FF3B24;
-        text-shadow: 0 0 6px rgba(255,59,36,.85), 0 0 20px rgba(255,59,36,.45), 0 0 42px rgba(255,59,36,.22);
-        border: 4px solid #111111;
-        box-shadow: inset 0 0 0 2px #2E2E33, inset 0 10px 26px rgba(0,0,0,.95), inset 0 -8px 18px rgba(0,0,0,.85), 0 3px 10px rgba(0,0,0,.28);
-        padding: 24px 10px 20px;
+        background: var(--bg);
+        color: var(--ink);
+        text-shadow: none;
+        border: 1px solid var(--line);
+        box-shadow: none;
+        padding: 22px 10px 18px;
       }
       .digital-bomba::before {
         content: "88:88:88"; position: absolute; inset: 0;
         display: flex; align-items: center; justify-content: center;
         font: inherit; letter-spacing: inherit;
-        color: rgba(255,80,60,.13); text-shadow: none; pointer-events: none;
+        color: rgba(127,127,127,.12); text-shadow: none; pointer-events: none;
       }
-      .ca-grande.activa { color: #FF3B24; }
+      /* Cuenta atrás: números en rojo neón sobre el fondo normal de la página */
+      #ca-grande, #ca-grande.activa {
+        color: #FF2A1A;
+        text-shadow: 0 0 6px rgba(255,42,26,.85), 0 0 20px rgba(255,42,26,.45), 0 0 42px rgba(255,42,26,.22);
+      }
+      #ca-grande::before { color: rgba(255,42,26,.10); }
+      /* Lo trabajado: normal, como la hora del día, sin neón */
+      #total-hoy, #total-hoy.activa { color: var(--ink); text-shadow: none; }
       .ca-detalle { font-size: 19px; color: var(--ink-soft); }
+
+      /* Botón de pausa entre los dos relojes: va justo entre la cuenta atrás
+         y lo que llevas trabajado; en pausa, «Volver» ocupa su mismo sitio */
+      .pausa-entre {
+        border-bottom: 1px solid var(--line);
+        padding: 18px 0;
+        display: flex; flex-direction: column; gap: 12px;
+      }
+      .pausa-entre:not(:has(> button:not([hidden]))) { display: none; }
+      .pausa-entre .fichar { align-items: center; text-align: center; }
+      .pausa-fila { display: flex; align-items: center; justify-content: center; gap: 14px; }
+      /* Los dos palitos de la pausa, en rojo neón como la cuenta atrás */
+      .pausa-simbolo {
+        color: #FF2A1A; font-weight: 800; font-size: 1.1em; line-height: 1;
+        text-shadow: 0 0 6px rgba(255,42,26,.9), 0 0 18px rgba(255,42,26,.55), 0 0 36px rgba(255,42,26,.3);
+      }
 
       /* Portada con la empresa: logo y nombre, solo si están puestos */
       .empresa-portada { display: flex; align-items: center; gap: 22px; margin-bottom: 30px; }
@@ -698,20 +726,22 @@
         .skin-opcion { flex-direction: column; align-items: stretch; }
         .mini-phone { margin: 0 auto; }
       }
-      /* Los dos relojes digitales mandan sobre cualquier skin: siempre siete segmentos tipo bomba */
+      /* Los dos relojes siguen el estilo de la página en cualquier skin: fondo y borde
+         de la skin, sin panel negro. Solo cambian los números: la cuenta atrás en rojo
+         neón y lo trabajado en el color normal del texto, como la hora del día */
       body[data-skin="1"] .digital-bomba, body[data-skin="2"] .digital-bomba,
       body[data-skin="5"] .digital-bomba, body[data-skin="6"] .digital-bomba,
       body[data-skin="7"] .digital-bomba, body .digital-bomba {
-        font-family: "DSEG7 Classic", "DSEG7Classic", "Orbitron", "IBM Plex Mono", monospace;
         font-size: clamp(34px, 10vw, 60px); font-weight: 700;
-        background: linear-gradient(180deg, #1C1C1F 0%, #050506 55%, #101012 100%);
-        color: #FF3B24; border: 4px solid #111111; border-radius: 0;
-        text-shadow: 0 0 6px rgba(255,59,36,.85), 0 0 20px rgba(255,59,36,.45), 0 0 42px rgba(255,59,36,.22);
-        box-shadow: inset 0 0 0 2px #2E2E33, inset 0 10px 26px rgba(0,0,0,.95), inset 0 -8px 18px rgba(0,0,0,.85), 0 3px 10px rgba(0,0,0,.28);
+        background: var(--bg); border: 1px solid var(--line);
+        box-shadow: none;
       }
-      body[data-skin="1"] .digital-bomba.activa, body[data-skin="2"] .digital-bomba.activa,
-      body[data-skin="5"] .digital-bomba.activa, body[data-skin="7"] .digital-bomba.activa,
-      body .digital-bomba.activa { color: #FF3B24; }
+      body[data-skin="7"] .digital-bomba { border-radius: 14px; }
+      body #ca-grande, body #ca-grande.activa {
+        color: #FF2A1A;
+        text-shadow: 0 0 6px rgba(255,42,26,.85), 0 0 20px rgba(255,42,26,.45), 0 0 42px rgba(255,42,26,.22);
+      }
+      body #total-hoy, body #total-hoy.activa { color: var(--ink); text-shadow: none; }
     </style>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
@@ -726,10 +756,6 @@
         <div class="titulo">
           <h1>Fichar</h1>
           <p class="sub">Tu PIN es solo tuyo: sin él no puedes fichar</p>
-        </div>
-        <div class="hora-bloque">
-          <span class="son">Ahora son las</span>
-          <span class="reloj" id="reloj">--:--:--</span>
         </div>
       </header>
 
@@ -806,6 +832,11 @@
           <span class="ca-detalle" id="ca-detalle"></span>
         </div>
 
+        <div class="pausa-entre">
+          <button type="button" class="fichar pausa" id="btn-pausa"><span class="pausa-fila"><span class="pausa-simbolo" aria-hidden="true">‖</span><span>Pausa</span></span><small>Salgo un rato</small></button>
+          <button type="button" class="fichar volver" id="btn-volver">Volver<small>Vuelvo de la pausa</small></button>
+        </div>
+
         <div class="trabajado-seguido" aria-live="polite">
           <span class="ca-etiqueta">Hoy llevas trabajado</span>
           <span class="ca-grande digital-bomba" id="total-hoy">00:00:00</span>
@@ -820,8 +851,6 @@
         <h2 class="paso">3. Pulsa el botón que toca</h2>
         <div class="acciones">
           <button type="button" class="fichar entrar" id="btn-entrar">Entrar<small>Empiezo a trabajar</small></button>
-          <button type="button" class="fichar pausa" id="btn-pausa">Pausa<small>Salgo un rato</small></button>
-          <button type="button" class="fichar volver" id="btn-volver">Volver<small>Vuelvo de la pausa</small></button>
           <button type="button" class="fichar salir" id="btn-salir">Salir<small>Termino por hoy</small></button>
         </div>
 
@@ -834,6 +863,11 @@
           <ul class="timeline" id="timeline"></ul>
           <p class="vacio" id="timeline-vacio">Todavía no has fichado hoy. Pulsa «Entrar» cuando empieces.</p>
         </div>
+        </div>
+
+        <div class="hora-bloque hora-abajo">
+          <span class="son">Ahora son las</span>
+          <span class="reloj" id="reloj">--:--:--</span>
         </div>
       </section>
 
