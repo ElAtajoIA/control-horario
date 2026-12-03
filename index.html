@@ -2231,11 +2231,30 @@
           var total = diasVacDeEmpleado(emp);
           var usados = 0, pendientes = 0;
           if (emp) {
-            solicitudesDe(emp.id).forEach(function (s) {
-              if (!s.desde || s.desde.slice(0, 4) !== String(anio)) return;
-              var d = diasVacDeSolicitud(emp, s);
-              if (s.estado === "aprobada") usados += d;
-              else if (s.estado === "pendiente") pendientes += d;
+            // El mismo pedido repetido (misma clave: empleado, fechas,
+            // duración, parte y comentario) cuenta UNA sola vez, aunque en
+            // la lista aún vivan dos copias aprobadas: en la comprobación
+            // en vivo del 2026-12-03 las dos solicitudes idénticas del
+            // 09/12–11/12 de e1 estaban aprobadas y el saldo descontaba 6
+            // días en vez de 3 (quedaban 24 en vez de 27). La depuración
+            // las funde en una en la lista y en la nube; esta cuenta por
+            // clave hace que el saldo sea el bueno en todos los aparatos
+            // desde el primer momento, sin esperar a esa fusión.
+            var clavesContadas = {};
+            // Dos pasadas, primero las aprobadas: si del mismo pedido hay
+            // una copia aprobada y otra aún pendiente, los días cuentan
+            // como ya disfrutados (la aprobada manda), no como pendientes.
+            ["aprobada", "pendiente"].forEach(function (estadoBuscado) {
+              solicitudesDe(emp.id).forEach(function (s) {
+                if (!s.desde || s.desde.slice(0, 4) !== String(anio)) return;
+                if (s.estado !== estadoBuscado) return;
+                var claveS = claveSolicitudDe(s);
+                if (clavesContadas[claveS]) return;
+                clavesContadas[claveS] = true;
+                var d = diasVacDeSolicitud(emp, s);
+                if (s.estado === "aprobada") usados += d;
+                else pendientes += d;
+              });
             });
           }
           return {
@@ -2783,6 +2802,12 @@
                     s.estado = btn.getAttribute("data-sol-accion");
                     s.respondidaEn = Date.now();
                     guardarAjustes();
+                    // Si el mismo pedido estaba dos veces, al responder a
+                    // una copia las dos se quedan en una aquí mismo, sin
+                    // esperar a la siguiente foto de la nube: la aprobada
+                    // manda y la otra copia se retira y se borra en la
+                    // empresa, para que el saldo no la cuente dos veces.
+                    depurarSolicitudes();
                     nubeGuardarSolicitud(s);
                     pintarSolicitudesAdmin();
                     pintar();
@@ -6871,10 +6896,17 @@
         }
         /* Depuración de la lista tras cada foto de la nube:
            1) lo lapidado en este aparato no se enseña ni se envía;
-           2) el mismo pedido dos veces (pendientes con la misma clave) se
-              queda en una sola: la primera creada, con desempate por id
-              para que todos los aparatos elijan la misma; las copias se
-              lapidan y su borrado en la nube queda pendiente de confirmar;
+           2) el mismo pedido dos veces (misma clave) se queda en una sola,
+              sea cual sea su estado: si alguna copia está aprobada, manda
+              la aprobada —el mismo pedido ya concedido no puede seguir
+              vivo como pendiente ni contar dos veces—; si no, la primera
+              creada, con desempate por id para que todos los aparatos
+              elijan la misma; las copias se lapidan y su borrado en la
+              nube queda pendiente de confirmar. (Hasta el 2026-12-03 solo
+              se juntaban las pendientes: las dos del 09/12–11/12 de e1
+              llegaron a estar aprobadas las dos y el saldo descontaba 6
+              días en vez de 3, porque la aprobada ya no entraba en la
+              fusión.)
            3) lo que la empresa ya no tiene, este aparato tampoco: si una
               solicitud que la nube tenía (está en solEnNubeConocidas) ya
               no viene en ninguna de las dos fotos y no está en la cola de
@@ -6887,10 +6919,15 @@
           if (vivas.length !== (ajustes.solicitudes || []).length) cambio = true;
           var porClave = {};
           vivas.slice().sort(function (a, b) {
+            // Primero las aprobadas: si un mismo pedido tiene una copia
+            // aprobada, esa es la que queda, y las demás copias (otra
+            // aprobada igual o una pendiente del mismo pedido) se retiran.
+            var pa = a.estado === "aprobada" ? 0 : 1, pb = b.estado === "aprobada" ? 0 : 1;
+            if (pa !== pb) return pa - pb;
             if ((a.creadaEn || 0) !== (b.creadaEn || 0)) return (a.creadaEn || 0) - (b.creadaEn || 0);
             return String(a.id) < String(b.id) ? -1 : 1;
           }).forEach(function (s) {
-            if (s.estado !== "pendiente") return;
+            if (s.estado === "rechazada") return;
             var clave = claveSolicitudDe(s);
             if (!porClave[clave]) { porClave[clave] = s; return; }
             lapidarSolicitud(s.id);
