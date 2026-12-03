@@ -399,6 +399,22 @@
       }
       .puntos-fila .puntos-fila-nombre { font-weight: 700; min-width: 130px; }
       .puntos-fila strong { font-variant-numeric: tabular-nums; }
+      /* Puntos negativos: lo contrario de los positivos, en la misma sección */
+      .puntos-pos-bloque, .puntos-neg-bloque { display: flex; flex-direction: column; gap: 10px; }
+      .puntos-neg-bloque { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 20px; }
+      .puntos-neg-bloque .ca-etiqueta { font-size: 22px; }
+      .puntos-cifra.neg strong { color: #C81E1E; }
+      body[data-skin="2"] .puntos-cifra.neg strong { color: #F87171; }
+      body[data-skin="7"] .puntos-cifra.neg strong { color: #FDA4AF; }
+      .puntos-barra.neg span { background: #C81E1E; }
+      body[data-skin="2"] .puntos-barra.neg span { background: #F87171; }
+      body[data-skin="7"] .puntos-barra.neg span { background: #FB7185; }
+      .aviso-extra {
+        border: 2px solid var(--ink); background: var(--bg-soft);
+        padding: 16px 18px; font-size: 17px; line-height: 1.5; margin: 14px 0 6px;
+      }
+      .aviso-extra strong { font-weight: 700; }
+      body[data-skin="7"] .aviso-extra { border-radius: 10px; }
       .cuenta-atras { gap: 10px; }
       /* Los dos relojes digitales van con el mismo estilo que el resto de la página
          (fondo, borde y letra de la skin elegida), sin panel negro:
@@ -893,11 +909,21 @@
         </div>
 
         <div class="puntos-hoy" id="puntos-empleado" aria-live="polite" hidden>
-          <span class="ca-etiqueta">Tus puntos de este mes</span>
-          <span class="puntos-cifra"><strong id="puntos-num">0</strong> puntos</span>
-          <div class="puntos-barra" aria-hidden="true"><span id="puntos-barra-fill"></span></div>
-          <span class="ca-detalle" id="puntos-detalle"></span>
-          <p class="puntos-premio" id="puntos-premio"></p>
+          <div class="puntos-pos-bloque" id="puntos-pos-bloque">
+            <span class="ca-etiqueta">Tus puntos de este mes</span>
+            <span class="puntos-cifra"><strong id="puntos-num">0</strong> puntos</span>
+            <div class="puntos-barra" aria-hidden="true"><span id="puntos-barra-fill"></span></div>
+            <span class="ca-detalle" id="puntos-detalle"></span>
+            <p class="puntos-premio" id="puntos-premio"></p>
+          </div>
+          <div class="puntos-neg-bloque" id="puntos-neg-bloque" hidden>
+            <span class="ca-etiqueta">Tus puntos negativos de este mes</span>
+            <span class="puntos-cifra neg"><strong id="puntos-neg-num">0</strong> puntos negativos</span>
+            <div class="puntos-barra neg" aria-hidden="true"><span id="puntos-neg-barra-fill"></span></div>
+            <span class="ca-detalle" id="puntos-neg-detalle"></span>
+            <span class="ca-detalle" id="puntos-neg-descuento"></span>
+            <p class="puntos-premio" id="puntos-neg-aviso">Este descuento solo se aplica sobre el extra voluntario de la empresa, nunca sobre tu salario base.</p>
+          </div>
         </div>
 
         <h2 class="paso">3. Pulsa el botón que toca</h2>
@@ -1386,11 +1412,56 @@
             <label for="puntos-recompensa">Recompensa al llegar a la meta (escríbela con tus palabras)</label>
             <textarea id="puntos-recompensa" rows="3" placeholder="Por ejemplo: una cena para dos en el restaurante, un producto de la tienda a elegir, o un día libre que te cubren los compañeros"></textarea>
           </div>
+
+          <h3 style="margin:30px 0 6px; font-size:22px; font-weight:600;">Puntos negativos: descontar del extra</h3>
+          <p class="pin-ayuda" style="margin-bottom:6px;">Es la opción al revés de los puntos de arriba. Igual que se ganan puntos por completar la jornada, se pueden <strong>quitar puntos por lo contrario</strong>: llegar tarde, no completar las horas del día o no fichar. Tú decides cuántos puntos quita cada motivo, como ya decides cuántos da la jornada completa.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;">Esos puntos negativos se convierten en euros y se descuentan <strong>solo del extra</strong> que definas abajo. Cada empleado ve en su pantalla sus puntos negativos y lo que se le descuenta, y aquí abajo verás, por empleado, el total a descontar del extra este mes.</p>
+          <div class="aviso-extra"><strong>Importante: el descuento es solo sobre un extra o bonus voluntario que tu empresa haya definido</strong> —por ejemplo, el bonus de puntualidad—. <strong>Nunca se descuenta del salario base</strong>: ni esta app ni estos puntos tocan el sueldo. Si no hay extra definido, no pongas puntos negativos.</div>
+          <div class="modo-lista" id="puntos-neg-lista">
+            <button type="button" class="modo-opcion puntos-neg-opcion" data-puntos-neg-val="si" aria-pressed="false">
+              <span class="modo-nombre">Puntos negativos activados</span>
+              <span class="modo-desc">Cada empleado ve sus puntos negativos del mes y lo que descuentan de su extra, y aquí ves el total a descontar a cada uno.</span>
+              <span class="modo-estado">Pulsa para usarlo</span>
+            </button>
+            <button type="button" class="modo-opcion puntos-neg-opcion" data-puntos-neg-val="no" aria-pressed="true">
+              <span class="modo-nombre">Puntos negativos desactivados</span>
+              <span class="modo-desc">Nadie pierde puntos: solo cuentan los positivos de arriba.</span>
+              <span class="modo-estado">En uso</span>
+            </button>
+          </div>
+          <div class="campo" style="margin-top:18px;">
+            <label for="puntos-neg-tarde">Puntos que quita llegar tarde</label>
+            <input id="puntos-neg-tarde" type="number" min="0" max="1000" step="1" value="5" inputmode="numeric" />
+          </div>
+          <div class="campo">
+            <label for="puntos-neg-incompleta">Puntos que quita no completar las horas del día</label>
+            <input id="puntos-neg-incompleta" type="number" min="0" max="1000" step="1" value="5" inputmode="numeric" />
+          </div>
+          <div class="campo">
+            <label for="puntos-neg-sin-fichar">Puntos que quita no fichar (entrada o salida sin registrar)</label>
+            <input id="puntos-neg-sin-fichar" type="number" min="0" max="1000" step="1" value="10" inputmode="numeric" />
+          </div>
+          <div class="campo">
+            <label for="puntos-extra-nombre">Nombre del extra o bonus (el que se puede descontar)</label>
+            <input id="puntos-extra-nombre" type="text" autocomplete="off" placeholder="Por ejemplo: Bonus de puntualidad" />
+          </div>
+          <div class="campo">
+            <label for="puntos-extra-importe">Importe de ese extra al mes (€)</label>
+            <input id="puntos-extra-importe" type="number" min="0" max="100000" step="1" value="0" inputmode="decimal" />
+          </div>
+          <div class="campo">
+            <label for="puntos-extra-euros">Descuento por cada punto negativo (€)</label>
+            <input id="puntos-extra-euros" type="number" min="0" max="1000" step="0.5" value="1" inputmode="decimal" />
+          </div>
+          <p class="pin-ayuda">Cómo se calculan, siempre desde los fichajes guardados y solo sobre días ya terminados de este mes (hoy no cuenta, porque aún puede terminar bien; la llegada tarde de hoy sí se ve ya): <strong>llegar tarde</strong> es fichar la primera entrada más de 5 minutos después de la hora de entrada de su horario —sin horario ese día, este motivo no se puede aplicar—; <strong>no completar las horas</strong> es cerrar el día con entrada y salida pero con menos horas de las que tocaban; <strong>no fichar</strong> es un día con horario y ningún fichaje, o un día con la entrada pero sin la salida (o al revés). El descuento nunca pasa del importe del extra: como mucho, se pierde el extra entero, y el salario base queda intacto. Pon 0 puntos en un motivo si no quieres que ese motivo quite nada.</p>
           <p class="form-error" id="puntos-error"></p>
           <p class="form-ok" id="puntos-ok" role="status"></p>
           <button type="button" class="btn-guardar" id="btn-guardar-puntos">Guardar puntos</button>
           <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Puntos de este mes</h3>
           <div id="puntos-admin-lista"></div>
+          <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Descuento del extra de este mes</h3>
+          <p class="pin-ayuda" style="margin-bottom:6px;">Lo que se descuenta a cada empleado de su extra voluntario por sus puntos negativos. Solo del extra, nunca del salario base.</p>
+          <div id="puntos-neg-admin-lista"></div>
         </div>
         </div>
 
@@ -1663,6 +1734,29 @@
         var metaIni = parseInt(ajustes.puntos.metaMensual, 10);
         ajustes.puntos.metaMensual = (isNaN(metaIni) || metaIni <= 0 || metaIni > 100000) ? 200 : metaIni;
         if (typeof ajustes.puntos.recompensa !== "string") ajustes.puntos.recompensa = "";
+        // Puntos negativos: lo contrario de los positivos, en la misma sección
+        // «Puntos». Se quitan por llegar tarde respecto al horario, por no
+        // completar las horas del día y por no fichar (entrada o salida sin
+        // registrar); cuántos quita cada motivo lo configura el jefe, como ya
+        // configura cuántos da la jornada completa. Los puntos negativos se
+        // convierten en euros (extraEurosPorPunto) y se descuentan SOLO del
+        // extra o bonus voluntario que la empresa haya definido (extraNombre
+        // y extraImporte, p. ej. el bonus de puntualidad), con ese importe
+        // como tope: NUNCA del salario base. Se calculan de los fichajes,
+        // igual que los positivos; no se guardan aparte.
+        if (typeof ajustes.puntos.negActivo !== "boolean") ajustes.puntos.negActivo = false;
+        function puntosNegNum(valor, defecto, max) {
+          var n = parseInt(valor, 10);
+          return (isNaN(n) || n < 0 || n > max) ? defecto : n;
+        }
+        ajustes.puntos.negTarde = puntosNegNum(ajustes.puntos.negTarde, 5, 1000);
+        ajustes.puntos.negIncompleta = puntosNegNum(ajustes.puntos.negIncompleta, 5, 1000);
+        ajustes.puntos.negSinFichar = puntosNegNum(ajustes.puntos.negSinFichar, 10, 1000);
+        if (typeof ajustes.puntos.extraNombre !== "string") ajustes.puntos.extraNombre = "";
+        var extraImpIni = parseFloat(ajustes.puntos.extraImporte);
+        ajustes.puntos.extraImporte = (isNaN(extraImpIni) || extraImpIni < 0 || extraImpIni > 100000) ? 0 : extraImpIni;
+        var extraEurIni = parseFloat(ajustes.puntos.extraEurosPorPunto);
+        ajustes.puntos.extraEurosPorPunto = (isNaN(extraEurIni) || extraEurIni <= 0 || extraEurIni > 1000) ? 1 : extraEurIni;
         var puntosRecienGuardados = false;
         // Cierre automático de jornada: opción SOLO del administrador
         // (Administración → «Cierre automático de jornada»), opcional y apagada
@@ -1706,25 +1800,120 @@
           });
           return { dias: dias, puntos: dias * ajustes.puntos.puntosPorDia, meta: ajustes.puntos.metaMensual, recompensa: ajustes.puntos.recompensa };
         }
+        function eurosTexto(n) {
+          var v = Math.round((Number(n) || 0) * 100) / 100;
+          return v.toLocaleString("es-ES", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " €";
+        }
+        /* Puntos negativos del mes, calculados de los fichajes como los
+           positivos. Se miran los días de este mes hasta hoy:
+           - Llegar tarde: solo hoy o un día pasado con horario, si la primera
+             entrada es más de 5 minutos después de la hora de entrada de su
+             horario. Sin horario ese día no se puede saber, y no se aplica.
+           - No completar las horas y no fichar: solo días ya terminados
+             (antes de hoy), porque hoy aún puede acabar bien. No completar:
+             entrada y salida fichadas pero menos horas de las que tocaban.
+             No fichar: día con horario y ningún fichaje, o entrada sin
+             salida (o salida sin entrada).
+           El descuento es puntos × euros por punto, con tope en el importe
+           del extra: solo se descuenta del extra voluntario definido por la
+           empresa, nunca del salario base. Sin extra definido (importe 0),
+           el descuento es 0 €: no hay extra del que descontar. */
+        function negativosDelMes(emp) {
+          var ahora = new Date();
+          var anio = ahora.getFullYear(), mes = ahora.getMonth(), diaHoy = ahora.getDate();
+          var tarde = 0, incompleta = 0, sinFichar = 0;
+          var porDia = datos[emp.id] || {};
+          function dosCifras(n) { return (n < 10 ? "0" : "") + n; }
+          for (var d = 1; d <= diaHoy; d++) {
+            var fecha = new Date(anio, mes, d);
+            var clave = anio + "-" + dosCifras(mes + 1) + "-" + dosCifras(d);
+            var esHoy = d === diaHoy;
+            var eventos = porDia[clave] || [];
+            var segs = segmentosDeDia(emp, fecha.getDay());
+            if (!eventos.length) {
+              if (!esHoy && segs.length) sinFichar++;
+              continue;
+            }
+            var hayEntrada = false, haySalida = false, primeraEntrada = null;
+            eventos.forEach(function (e) {
+              if (e.tipo === "entrada") { hayEntrada = true; if (primeraEntrada === null) primeraEntrada = e; }
+              if (e.tipo === "salida" || e.tipo === "salida_auto") haySalida = true;
+            });
+            if (segs.length && primeraEntrada) {
+              var schedMin = minutosDeHora(segs[0].e);
+              var entFecha = new Date(primeraEntrada.t);
+              var entMin = entFecha.getHours() * 60 + entFecha.getMinutes();
+              if (schedMin !== null && entMin > schedMin + 5) tarde++;
+            }
+            if (!esHoy) {
+              if (!hayEntrada || !haySalida) sinFichar++;
+              else if (!diaCompletoPuntos(emp, clave)) incompleta++;
+            }
+          }
+          var puntos = tarde * ajustes.puntos.negTarde + incompleta * ajustes.puntos.negIncompleta + sinFichar * ajustes.puntos.negSinFichar;
+          var bruto = puntos * ajustes.puntos.extraEurosPorPunto;
+          var importe = ajustes.puntos.extraImporte;
+          var descuento = importe > 0 ? Math.min(bruto, importe) : 0;
+          return {
+            tarde: tarde, incompleta: incompleta, sinFichar: sinFichar,
+            puntos: puntos, descuento: descuento,
+            topado: importe > 0 && bruto > importe,
+            extraNombre: ajustes.puntos.extraNombre, extraImporte: importe,
+            eurosPorPunto: ajustes.puntos.extraEurosPorPunto,
+            queda: importe > 0 ? Math.max(0, importe - descuento) : null
+          };
+        }
+        function detalleNegativosTexto(n) {
+          function vez(c, sing, plur) { return c + " " + (c === 1 ? sing : plur); }
+          var partes = [];
+          if (n.tarde) partes.push(vez(n.tarde, "llegada tarde", "llegadas tarde") + " (−" + (n.tarde * ajustes.puntos.negTarde) + ")");
+          if (n.incompleta) partes.push(vez(n.incompleta, "jornada incompleta", "jornadas incompletas") + " (−" + (n.incompleta * ajustes.puntos.negIncompleta) + ")");
+          if (n.sinFichar) partes.push(vez(n.sinFichar, "día sin fichar bien", "días sin fichar bien") + " (−" + (n.sinFichar * ajustes.puntos.negSinFichar) + ")");
+          return partes.length ? partes.join(" · ") : "Sin puntos negativos este mes.";
+        }
         function pintarPuntosEmpleado(emp) {
           var bloque = document.getElementById("puntos-empleado");
           if (!bloque) return;
-          if (!ajustes.puntos.activo || !emp) { bloque.hidden = true; return; }
-          var r = puntosDelMes(emp);
+          if ((!ajustes.puntos.activo && !ajustes.puntos.negActivo) || !emp) { bloque.hidden = true; return; }
           bloque.hidden = false;
-          document.getElementById("puntos-num").textContent = r.puntos;
-          var pct = r.meta > 0 ? Math.min(100, Math.round((r.puntos / r.meta) * 100)) : 0;
-          document.getElementById("puntos-barra-fill").style.width = pct + "%";
-          var det = "Has completado " + r.dias + (r.dias === 1 ? " jornada" : " jornadas") + " este mes · Meta: " + r.meta + " puntos.";
-          det += r.puntos >= r.meta ? " ¡Meta conseguida!" : " Te faltan " + (r.meta - r.puntos) + " puntos para la meta.";
-          document.getElementById("puntos-detalle").textContent = det;
-          var premio = document.getElementById("puntos-premio");
-          if (r.recompensa) {
-            premio.hidden = false;
-            premio.textContent = (r.puntos >= r.meta ? "Tu recompensa: " : "Si llegas a la meta: ") + r.recompensa;
-          } else {
-            premio.hidden = true;
-            premio.textContent = "";
+          var posBloque = document.getElementById("puntos-pos-bloque");
+          if (posBloque) posBloque.hidden = !ajustes.puntos.activo;
+          if (ajustes.puntos.activo) {
+            var r = puntosDelMes(emp);
+            document.getElementById("puntos-num").textContent = r.puntos;
+            var pct = r.meta > 0 ? Math.min(100, Math.round((r.puntos / r.meta) * 100)) : 0;
+            document.getElementById("puntos-barra-fill").style.width = pct + "%";
+            var det = "Has completado " + r.dias + (r.dias === 1 ? " jornada" : " jornadas") + " este mes · Meta: " + r.meta + " puntos.";
+            det += r.puntos >= r.meta ? " ¡Meta conseguida!" : " Te faltan " + (r.meta - r.puntos) + " puntos para la meta.";
+            document.getElementById("puntos-detalle").textContent = det;
+            var premio = document.getElementById("puntos-premio");
+            if (r.recompensa) {
+              premio.hidden = false;
+              premio.textContent = (r.puntos >= r.meta ? "Tu recompensa: " : "Si llegas a la meta: ") + r.recompensa;
+            } else {
+              premio.hidden = true;
+              premio.textContent = "";
+            }
+          }
+          var negBloque = document.getElementById("puntos-neg-bloque");
+          if (negBloque) negBloque.hidden = !ajustes.puntos.negActivo;
+          if (ajustes.puntos.negActivo) {
+            var n = negativosDelMes(emp);
+            document.getElementById("puntos-neg-num").textContent = n.puntos ? "−" + n.puntos : "0";
+            var pctNeg = n.extraImporte > 0 ? Math.min(100, Math.round((n.descuento / n.extraImporte) * 100)) : 0;
+            document.getElementById("puntos-neg-barra-fill").style.width = pctNeg + "%";
+            document.getElementById("puntos-neg-detalle").textContent = detalleNegativosTexto(n);
+            var descEl = document.getElementById("puntos-neg-descuento");
+            if (!n.puntos) {
+              descEl.textContent = "Este mes no se te descuenta nada del extra.";
+            } else if (n.extraImporte > 0) {
+              var nombreExtra = n.extraNombre || "tu extra";
+              descEl.textContent = "De " + nombreExtra + " (" + eurosTexto(n.extraImporte) + ") se te descuentan " + eurosTexto(n.descuento) + " este mes" +
+                (n.topado ? " — es el tope: como mucho se pierde el extra entero" : "") +
+                ". Te quedan " + eurosTexto(n.queda) + " del extra.";
+            } else {
+              descEl.textContent = "Tu empresa aún no ha definido ningún extra del que descontar, así que este mes no se te descuenta nada. El descuento solo puede salir de un extra voluntario, nunca de tu salario base.";
+            }
           }
         }
         function pintarPuntosAdmin() {
@@ -1736,37 +1925,84 @@
             var est = ops[i].querySelector(".modo-estado");
             if (est) est.textContent = activa ? "En uso" : "Pulsa para usarlo";
           }
+          var opsNeg = document.querySelectorAll(".puntos-neg-opcion");
+          for (var j = 0; j < opsNeg.length; j++) {
+            var activaNeg = (opsNeg[j].getAttribute("data-puntos-neg-val") === "si") === ajustes.puntos.negActivo;
+            opsNeg[j].classList.toggle("activa", activaNeg);
+            opsNeg[j].setAttribute("aria-pressed", activaNeg ? "true" : "false");
+            var estNeg = opsNeg[j].querySelector(".modo-estado");
+            if (estNeg) estNeg.textContent = activaNeg ? "En uso" : "Pulsa para usarlo";
+          }
           var inpDia = document.getElementById("puntos-por-dia");
           if (inpDia && document.activeElement !== inpDia) inpDia.value = ajustes.puntos.puntosPorDia;
           var inpMeta = document.getElementById("puntos-meta");
           if (inpMeta && document.activeElement !== inpMeta) inpMeta.value = ajustes.puntos.metaMensual;
           var inpRec = document.getElementById("puntos-recompensa");
           if (inpRec && document.activeElement !== inpRec) inpRec.value = ajustes.puntos.recompensa;
+          var inpNegTarde = document.getElementById("puntos-neg-tarde");
+          if (inpNegTarde && document.activeElement !== inpNegTarde) inpNegTarde.value = ajustes.puntos.negTarde;
+          var inpNegInc = document.getElementById("puntos-neg-incompleta");
+          if (inpNegInc && document.activeElement !== inpNegInc) inpNegInc.value = ajustes.puntos.negIncompleta;
+          var inpNegSin = document.getElementById("puntos-neg-sin-fichar");
+          if (inpNegSin && document.activeElement !== inpNegSin) inpNegSin.value = ajustes.puntos.negSinFichar;
+          var inpExtraNom = document.getElementById("puntos-extra-nombre");
+          if (inpExtraNom && document.activeElement !== inpExtraNom) inpExtraNom.value = ajustes.puntos.extraNombre;
+          var inpExtraImp = document.getElementById("puntos-extra-importe");
+          if (inpExtraImp && document.activeElement !== inpExtraImp) inpExtraImp.value = ajustes.puntos.extraImporte;
+          var inpExtraEur = document.getElementById("puntos-extra-euros");
+          if (inpExtraEur && document.activeElement !== inpExtraEur) inpExtraEur.value = ajustes.puntos.extraEurosPorPunto;
           var okEl = document.getElementById("puntos-ok");
           if (okEl) {
             okEl.textContent = puntosRecienGuardados ? "✔ Puntos guardados: así los verán todos los empleados" : "";
             okEl.className = "form-ok" + (puntosRecienGuardados ? " visible" : "");
           }
           var lista = document.getElementById("puntos-admin-lista");
-          if (!lista) return;
-          if (!ajustes.puntos.activo) {
-            lista.innerHTML = '<p class="vacio">Los puntos están desactivados: actívalos arriba para ver aquí cuánto lleva cada empleado este mes.</p>';
+          if (lista) {
+            if (!ajustes.puntos.activo) {
+              lista.innerHTML = '<p class="vacio">Los puntos están desactivados: actívalos arriba para ver aquí cuánto lleva cada empleado este mes.</p>';
+            } else if (!ajustes.empleados.length) {
+              lista.innerHTML = '<p class="vacio">Todavía no hay empleados: cuando haya jornadas completas fichadas, aquí saldrán los puntos de cada uno.</p>';
+            } else {
+              lista.innerHTML = "";
+              ajustes.empleados.forEach(function (emp) {
+                var r = puntosDelMes(emp);
+                var pct = r.meta > 0 ? Math.min(100, Math.round((r.puntos / r.meta) * 100)) : 0;
+                var fila = document.createElement("div");
+                fila.className = "puntos-fila";
+                var extraNeg = "";
+                if (ajustes.puntos.negActivo) {
+                  var nn = negativosDelMes(emp);
+                  extraNeg = '<span>Negativos: <strong>' + (nn.puntos ? "−" + nn.puntos : "0") + ' puntos</strong></span>';
+                }
+                fila.innerHTML = '<span class="puntos-fila-nombre">' + esc(emp.nombre) + '</span>' +
+                  '<span><strong>' + r.puntos + ' puntos</strong> · ' + r.dias + (r.dias === 1 ? " jornada completa" : " jornadas completas") + ' · ' + pct + '% de la meta</span>' +
+                  extraNeg +
+                  (r.puntos >= r.meta ? '<span><strong>✔ Meta conseguida</strong></span>' : "");
+                lista.appendChild(fila);
+              });
+            }
+          }
+          var listaNeg = document.getElementById("puntos-neg-admin-lista");
+          if (!listaNeg) return;
+          if (!ajustes.puntos.negActivo) {
+            listaNeg.innerHTML = '<p class="vacio">Los puntos negativos están desactivados: actívalos arriba para ver aquí cuánto se descuenta del extra a cada empleado este mes.</p>';
             return;
           }
           if (!ajustes.empleados.length) {
-            lista.innerHTML = '<p class="vacio">Todavía no hay empleados: cuando haya jornadas completas fichadas, aquí saldrán los puntos de cada uno.</p>';
+            listaNeg.innerHTML = '<p class="vacio">Todavía no hay empleados: cuando haya fichajes, aquí saldrá el descuento del extra de cada uno.</p>';
             return;
           }
-          lista.innerHTML = "";
+          listaNeg.innerHTML = "";
           ajustes.empleados.forEach(function (emp) {
-            var r = puntosDelMes(emp);
-            var pct = r.meta > 0 ? Math.min(100, Math.round((r.puntos / r.meta) * 100)) : 0;
-            var fila = document.createElement("div");
-            fila.className = "puntos-fila";
-            fila.innerHTML = '<span class="puntos-fila-nombre">' + esc(emp.nombre) + '</span>' +
-              '<span><strong>' + r.puntos + ' puntos</strong> · ' + r.dias + (r.dias === 1 ? " jornada completa" : " jornadas completas") + ' · ' + pct + '% de la meta</span>' +
-              (r.puntos >= r.meta ? '<span><strong>✔ Meta conseguida</strong></span>' : "");
-            lista.appendChild(fila);
+            var n = negativosDelMes(emp);
+            var filaNeg = document.createElement("div");
+            filaNeg.className = "puntos-fila";
+            filaNeg.innerHTML = '<span class="puntos-fila-nombre">' + esc(emp.nombre) + '</span>' +
+              '<span>' + esc(detalleNegativosTexto(n)) + '</span>' +
+              '<span>A descontar del extra: <strong>' + eurosTexto(n.descuento) + '</strong>' +
+              (n.extraImporte > 0 ? ' de ' + eurosTexto(n.extraImporte) + (n.topado ? ' (tope alcanzado)' : '') + ' · le quedan ' + eurosTexto(n.queda) : ' · sin extra definido: no se descuenta nada') +
+              '</span>';
+            listaNeg.appendChild(filaNeg);
           });
         }
         function esc(s) {
@@ -4382,6 +4618,18 @@
             });
           })(puntosOps[pu]);
         }
+        var puntosNegOps = document.querySelectorAll(".puntos-neg-opcion");
+        for (var pn = 0; pn < puntosNegOps.length; pn++) {
+          (function (btn) {
+            btn.addEventListener("click", function () {
+              ajustes.puntos.negActivo = btn.getAttribute("data-puntos-neg-val") === "si";
+              guardarAjustes();
+              puntosRecienGuardados = true;
+              pintarPuntosAdmin();
+              pintar();
+            });
+          })(puntosNegOps[pn]);
+        }
         document.getElementById("btn-guardar-puntos").addEventListener("click", function () {
           var errEl = document.getElementById("puntos-error");
           errEl.textContent = "";
@@ -4398,9 +4646,40 @@
             errEl.className = "form-error visible";
             return;
           }
+          var negTarde = parseInt(document.getElementById("puntos-neg-tarde").value, 10);
+          var negInc = parseInt(document.getElementById("puntos-neg-incompleta").value, 10);
+          var negSin = parseInt(document.getElementById("puntos-neg-sin-fichar").value, 10);
+          if (isNaN(negTarde) || negTarde < 0 || negTarde > 1000 || isNaN(negInc) || negInc < 0 || negInc > 1000 || isNaN(negSin) || negSin < 0 || negSin > 1000) {
+            errEl.textContent = "Los puntos que quita cada motivo tienen que ser un número entre 0 y 1000 (0 si ese motivo no quita nada).";
+            errEl.className = "form-error visible";
+            return;
+          }
+          var extraImp = parseFloat(document.getElementById("puntos-extra-importe").value);
+          if (isNaN(extraImp) || extraImp < 0 || extraImp > 100000) {
+            errEl.textContent = "El importe del extra tiene que ser un número de 0 o más euros.";
+            errEl.className = "form-error visible";
+            return;
+          }
+          var extraEur = parseFloat(document.getElementById("puntos-extra-euros").value);
+          if (isNaN(extraEur) || extraEur <= 0 || extraEur > 1000) {
+            errEl.textContent = "El descuento por punto negativo tiene que ser un número mayor que 0 euros.";
+            errEl.className = "form-error visible";
+            return;
+          }
+          if (ajustes.puntos.negActivo && extraImp <= 0) {
+            errEl.textContent = "Has activado los puntos negativos pero el importe del extra es 0: pon el importe del extra o bonus voluntario del que se descontará (nunca del salario base).";
+            errEl.className = "form-error visible";
+            return;
+          }
           ajustes.puntos.puntosPorDia = porDia;
           ajustes.puntos.metaMensual = meta;
           ajustes.puntos.recompensa = document.getElementById("puntos-recompensa").value.replace(/^\s+|\s+$/g, "");
+          ajustes.puntos.negTarde = negTarde;
+          ajustes.puntos.negIncompleta = negInc;
+          ajustes.puntos.negSinFichar = negSin;
+          ajustes.puntos.extraNombre = document.getElementById("puntos-extra-nombre").value.replace(/^\s+|\s+$/g, "");
+          ajustes.puntos.extraImporte = extraImp;
+          ajustes.puntos.extraEurosPorPunto = extraEur;
           guardarAjustes();
           puntosRecienGuardados = true;
           pintarPuntosAdmin();
