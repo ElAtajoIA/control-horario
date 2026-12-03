@@ -1110,7 +1110,7 @@
 
         <div class="tarjeta">
           <h3>Vacaciones</h3>
-          <p class="pin-ayuda" style="margin-bottom:16px;">Pide tus vacaciones aquí: eliges las fechas, si es el día completo o medio día (solo si tu jefe lo ha activado) y un comentario si quieres. La solicitud le llega a tu jefe dentro de su menú de Administración, en «Solicitudes»: no hace falta ningún correo. Ahí la aprueba o la rechaza con una nota, y aquí abajo verás su respuesta.</p>
+          <p class="pin-ayuda" style="margin-bottom:16px;">Pide tus vacaciones aquí: eliges las fechas, si es el día completo o medio día (solo si tu jefe lo ha activado) y un comentario si quieres. La solicitud le llega a tu jefe dentro de su menú de Administración, en «Solicitudes»: no hace falta ningún correo. Ahí la aprueba o la rechaza con una nota, y aquí abajo verás su respuesta. Si este aparato todavía no está conectado con tu empresa, la solicitud se guarda aquí y se envía sola en cuanto se conecte; mientras tanto verás el aviso de «pendiente de enviar» y tu jefe aún no podrá verla.</p>
           <div class="campo">
             <label for="vac-desde">Desde</label>
             <input type="date" id="vac-desde" />
@@ -1139,6 +1139,7 @@
           </div>
           <p class="form-error" id="vac-error"></p>
           <p class="form-ok" id="vac-ok" role="status"></p>
+          <p class="form-error" id="vac-pendiente" role="alert"></p>
           <button type="button" class="btn-guardar" id="btn-solicitar-vac">Solicitar vacaciones</button>
           <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Mis solicitudes</h3>
           <div id="mis-solicitudes-lista"></div>
@@ -1654,7 +1655,7 @@
         <div class="tarjeta" style="margin-top:0;">
           <p style="margin:0 0 12px; font-size:18px;"><strong>Esto lo eliges tú, el administrador.</strong> Es una opción: viene desactivada y solo se pone en marcha si la activas aquí. El empleado no puede cambiarla.</p>
           <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Si la activas</strong>, cuando un empleado completa las horas que le tocan ese día —las de su horario, o si no tiene horario, las de su contrato— su jornada se cierra sola en esa hora exacta, como si hubiera pulsado «Salir». En su lista de fichajes del día quedará escrito <strong>«Salida automática»</strong> con esa hora, para que se vea que el cierre lo hizo el sistema y no el empleado.</p>
-          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>El cierre lo hace el mismo aparato que registró la entrada de ese día</strong>: si la entrada fue en el móvil del empleado, la cierra ese móvil; si fue en la tablet del local, la cierra esa tablet. Ningún servidor ni otro aparato puede cerrar su jornada. La app reconoce el aparato, no la IP: en un móvil la IP cambia sola al pasar de wifi a datos, pero el aparato sigue siendo el mismo.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>El cierre lo escribe el primer aparato de la empresa que vea las horas cumplidas</strong>, con la opción activada: el que registró la entrada, el del propio empleado o el tuyo de jefe, y el cierre se sincroniza a todos. La opción se guarda en la nube de tu empresa: al activarla aquí se enciende también en el aparato del empleado, que es donde corre su reloj. Ningún servidor cierra jornadas con la app cerrada en todas partes: hace falta que al menos un aparato de la empresa tenga la app abierta.</p>
           <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Si ese aparato está apagado o con la app cerrada</strong> cuando se cumplen las horas, no pasa nada: al abrir la app, la jornada se cierra con la hora exacta en que se cumplieron las horas, no con la hora de abrirla.</p>
           <p class="pin-ayuda"><strong>Las horas de más no se borran nunca.</strong> El cierre automático cierra la jornada a su hora, pero no recorta nada: si el empleado sigue trabajando después, que pulse «Entrar» otra vez y ese tiempo se suma como <strong>horas extra</strong>, que verás abajo y en «El equipo hoy». El registro queda completo, tal y como ha pasado.</p>
           <div class="modo-lista" id="cierre-lista">
@@ -1764,8 +1765,10 @@
            en ese aparato. La IP no sirve para eso: en un móvil cambia sola al pasar
            de wifi a datos. Lo que identifica al aparato es esta marca, que la app
            guarda en el propio aparato la primera vez y no sale de él: cada entrada
-           queda sellada con la marca del aparato que la hizo, y solo ese aparato
-           puede cerrarla automáticamente. */
+           queda sellada con la marca del aparato que la hizo. La marca dice qué
+           aparato hizo la entrada; quién puede cerrarla automáticamente lo
+           decide revisarCierresAutomaticos (ese aparato, el del propio
+           empleado o el del jefe, nunca el de otro empleado). */
         var CLAVE_DISPOSITIVO = "control-horario-dispositivo-v1";
         var dispositivoId = "";
         try { dispositivoId = localStorage.getItem(CLAVE_DISPOSITIVO) || ""; } catch (eDisp) {}
@@ -2392,8 +2395,14 @@
           if (hEl && !hEl.value) hEl.value = hoyV;
           var okEl = document.getElementById("vac-ok");
           if (okEl) {
-            okEl.textContent = vacRecienEnviada ? "✔ Solicitud enviada: tu jefe la verá en «Solicitudes», dentro de su menú de Administración." : "";
+            okEl.textContent = vacRecienEnviada ? "✔ Solicitud enviada: ya le ha llegado a tu empresa y tu jefe la verá en «Solicitudes», dentro de su menú de Administración." : "";
             okEl.className = "form-ok" + (vacRecienEnviada ? " visible" : "");
+          }
+          var pendEl = document.getElementById("vac-pendiente");
+          if (pendEl) {
+            var hayPendEnvio = !!emp && solicitudesDe(emp.id).some(function (s) { return solicitudEnCola(s.id); });
+            pendEl.textContent = hayPendEnvio ? "⚠ Ojo: tienes solicitudes guardadas solo en este aparato que todavía NO le han llegado a tu empresa. Se enviarán solas en cuanto este aparato se conecte con tu empresa: abre la app desde el enlace o el QR de tu empresa y déjala abierta unos segundos. Hasta entonces, tu jefe no puede verlas." : "";
+            pendEl.className = "form-error" + (hayPendEnvio ? " visible" : "");
           }
           if (!lista) return;
           if (!emp) { lista.innerHTML = '<p class="vacio">Entra con tu PIN para ver tus solicitudes.</p>'; return; }
@@ -2409,6 +2418,7 @@
             fila.innerHTML = '<div class="sol-cab"><span class="sol-nombre">Vacaciones · ' + esc(textoSolicitudFechas(s)) + '</span>' +
               '<span>' + esc(textoSolicitudDuracion(s)) + '</span>' +
               '<span class="sol-estado ' + esc(s.estado) + '">' + (SOL_ESTADO_TEXTO[s.estado] || s.estado) + '</span></div>' +
+              (solicitudEnCola(s.id) ? '<span><strong>Pendiente de enviar:</strong> todavía no le ha llegado a tu empresa; se enviará sola cuando este aparato se conecte con tu empresa.</span>' : "") +
               (s.comentario ? '<span>Tu comentario: ' + esc(s.comentario) + '</span>' : "") +
               (s.notaJefe ? '<span>Respuesta de tu jefe: <strong>' + esc(s.notaJefe) + '</strong></span>' : "");
             lista.appendChild(fila);
@@ -2779,9 +2789,14 @@
            Cuando las horas trabajadas de un día llegan a las que tocan ese día,
            se añade una «salida_auto» en la hora EXACTA en que se cumplieron,
            como si el empleado hubiera pulsado «Salir» en ese momento:
-           - El cierre lo hace este aparato SOLO si fue este aparato el que
-             registró la entrada de ese día (la entrada lleva su marca). Un
-             servidor u otro aparato nunca cierran la jornada de nadie.
+           - El cierre lo escribe el primer aparato de la empresa que, con
+             la opción activada, ve las horas cumplidas: el que registró la
+             entrada, el del propio empleado o el del jefe, y el cierre se
+             sincroniza a todos por la nube. Un servidor nunca cierra la
+             jornada de nadie: hace falta la app abierta en algún aparato
+             de la empresa. La opción también viaja por la nube (documento
+             de la empresa): activarla en el aparato del jefe la enciende
+             en el aparato del empleado, que es donde corre su reloj.
            - Si este aparato estaba apagado o con la app cerrada a esa hora, el
              cierre se escribe al abrirla, pero con la hora exacta en que se
              cumplieron las horas, no con la hora de abrirla. Por eso también
@@ -2824,12 +2839,21 @@
               // Un día de vacaciones completo no se cierra automáticamente:
               // no hay jornada que cerrar.
               if (esVacacionesCompleto(emp.id, claveFecha)) return;
-              // La regla del mismo aparato: si la entrada de ese día lleva la
-              // marca de otro aparato, este no puede cerrarla. Las entradas
-              // antiguas, sin marca, las cierra el aparato que las revise.
+              // Quién puede cerrar la jornada: el aparato que registró la
+              // entrada, el propio empleado en su aparato (su jornada es
+              // suya: entra con su PIN en el aparato que entre) o el aparato
+              // del jefe con la opción activada. Antes solo podía cerrarla
+              // el aparato de la entrada, y una entrada hecha desde un
+              // navegador de pruebas —o desde un aparato que ya no se usa—
+              // quedaba sin ningún aparato capaz de cerrarla: la jornada
+              // seguía contando para siempre con la opción encendida y todo
+              // (e1, entrada de las 11:55 desde el navegador en la nube,
+              // seguía abierta a las 22:27). Un aparato de empleado nunca
+              // cierra la jornada de otro empleado: para eso hace falta que
+              // sea su propia jornada (emp.id === empleadoActual) o el jefe.
               var entradaEv = null;
               for (var i = 0; i < eventos.length; i++) { if (eventos[i].tipo === "entrada") { entradaEv = eventos[i]; break; } }
-              if (entradaEv && entradaEv.aparato && entradaEv.aparato !== dispositivoId) return;
+              if (entradaEv && entradaEv.aparato && entradaEv.aparato !== dispositivoId && !modoJefeNube && emp.id !== empleadoActual) return;
               var objetivoMs = objetivoMinutosFecha(emp, claveFecha) * 60000;
               if (trabajadoMs(eventos) < objetivoMs) return;
               var cierreT = instanteCierreAuto(eventos, objetivoMs);
@@ -2862,7 +2886,7 @@
           var okEl = document.getElementById("cierre-ok");
           if (okEl) {
             okEl.textContent = cierreRecienGuardado
-              ? (ajustes.cierreAuto.activo ? "✔ Guardado: el cierre automático está activado" : "✔ Guardado: el cierre automático está desactivado")
+              ? (ajustes.cierreAuto.activo ? "✔ Guardado: el cierre automático está activado en toda la empresa. Las jornadas que ya hayan cumplido sus horas se cierran ahora mismo, con la hora exacta en que las cumplieron." : "✔ Guardado: el cierre automático está desactivado")
               : "";
             okEl.className = "form-ok" + (cierreRecienGuardado ? " visible" : "");
           }
@@ -5710,6 +5734,7 @@
             btn.addEventListener("click", function () {
               ajustes.cierreAuto.activo = btn.getAttribute("data-cierre-val") === "si";
               guardarAjustes();
+              nubeGuardarAjustesEmpresa();
               cierreRecienGuardado = true;
               pintarCierreAdmin();
               // Al activarlo, pintar() revisa al momento las jornadas abiertas de
@@ -5767,11 +5792,23 @@
           };
           ajustes.solicitudes.push(sol);
           guardarAjustes();
-          nubeGuardarSolicitud(sol);
           document.getElementById("vac-comentario").value = "";
-          vacRecienEnviada = true;
+          vacRecienEnviada = false;
           pintarVacacionesEmpleado();
           pintarSolicitudesAdmin();
+          // La confirmación «enviada» solo se enseña cuando la nube de la
+          // empresa ha aceptado la solicitud. Antes se enseñaba siempre,
+          // aunque el envío no hubiera salido de este aparato (sin sesión
+          // de la empresa o sin conexión, nubeGuardarSolicitud volvía en
+          // silencio), y el empleado creía que la empresa la había recibido
+          // cuando no le había llegado nada. Si no llega, la solicitud
+          // queda en la cola de envío y el aviso de «pendiente de enviar»
+          // lo dice claramente.
+          nubeGuardarSolicitud(sol).then(function (ok) {
+            vacRecienEnviada = !!ok;
+            pintarVacacionesEmpleado();
+            pintarSolicitudesAdmin();
+          });
         });
         var mediosOps = document.querySelectorAll(".medios-opcion");
         for (var md = 0; md < mediosOps.length; md++) {
@@ -5779,6 +5816,7 @@
             btn.addEventListener("click", function () {
               ajustes.vacaciones.mediosDias = btn.getAttribute("data-medios-val") === "si";
               guardarAjustes();
+              nubeGuardarAjustesEmpresa();
               mediosRecienGuardado = true;
               pintarSolicitudesAdmin();
             });
@@ -5809,7 +5847,7 @@
             pintarTramosHoy(emp);
           }
         }, 1000);
-        setInterval(pintar, 30000);
+        setInterval(function () { pintar(); vaciarColaSolicitudes(); }, 30000);
         // Al volver a la app (estaba apagada, cerrada o en segundo plano), se
         // revisa el cierre automático: si las horas se cumplieron mientras
         // tanto, la jornada se cierra ahora, con la hora exacta en que se
@@ -6027,9 +6065,8 @@
            recibe en vivo en su Administración (con el aviso de pendientes) y
            su respuesta vuelve en vivo a la pantalla del empleado. Sin nube,
            quedan en este aparato, como los demás datos locales. */
-        function nubeGuardarSolicitud(sol) {
-          if (!fbDb || !empresaActual || !sol) return;
-          refSolicitudes(empresaActual).doc(sol.id).set({
+        function docSolicitudDe(sol) {
+          return {
             empleadoId: sol.empleadoId || "",
             empleadoNombre: sol.empleadoNombre || "",
             desde: sol.desde || "",
@@ -6041,11 +6078,115 @@
             notaJefe: sol.notaJefe || "",
             creadaEn: sol.creadaEn || Date.now(),
             respondidaEn: sol.respondidaEn || 0
-          }, { merge: true }).catch(function () {});
+          };
+        }
+        /* ---------- Cola de solicitudes pendientes de subir ----------
+           Causa de la solicitud perdida (2026-12-03): el envío era «disparar
+           y olvidar». Si en el momento de pulsar «Solicitar vacaciones» este
+           aparato aún no tenía sesión de la empresa (la entrada anónima del
+           empleado tarda unos segundos, o el jefe entró solo con el PIN sin
+           sesión de Google/Firebase en ese aparato), si no había conexión o
+           si Firestore rechazaba la escritura, nubeGuardarSolicitud volvía en
+           silencio o el error se tragaba con un catch vacío: la solicitud se
+           quedaba solo en este aparato, la empresa no recibía nada —ni la
+           solicitud ni el aviso de pendientes— y encima la pantalla enseñaba
+           «Solicitud enviada». Los fichajes y los empleados ya tenían cola
+           persistente con reintento; las solicitudes no. Ahora toda solicitud
+           (la del empleado y la respuesta del jefe) entra primero en esta
+           cola, guardada en el aparato, y solo sale de ella cuando Firestore
+           confirma la escritura. La cola se vacía al enviar, al volver
+           internet, al activarse la empresa en la nube, en cada suscripción
+           en vivo y cada 30 segundos. */
+        var CLAVE_COLA_SOL_NUBE = "control-horario-cola-solicitudes-v1";
+        var colaSolNube = (function () {
+          try { var c = JSON.parse(localStorage.getItem(CLAVE_COLA_SOL_NUBE) || "[]"); return Array.isArray(c) ? c : []; } catch (e) { return []; }
+        })();
+        function guardarColaSolNube() {
+          try { localStorage.setItem(CLAVE_COLA_SOL_NUBE, JSON.stringify(colaSolNube)); } catch (e) {}
+        }
+        function solicitudEnCola(id) {
+          return colaSolNube.some(function (x) { return x && x.solId === id; });
+        }
+        function encolarSolicitud(sol) {
+          if (!sol || !sol.id) return;
+          var doc = docSolicitudDe(sol);
+          var item = { empresa: empresaActual || empresaRecordada || "", solId: sol.id, doc: doc, huella: JSON.stringify(doc) };
+          colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === sol.id); });
+          colaSolNube.push(item);
+          guardarColaSolNube();
+        }
+        // Sin sesión pero con empresa conocida (llegó por su enlace o su QR),
+        // se pide la entrada anónima: es la sesión que permite escribir en la
+        // nube de la empresa. Si tampoco hay empresa conocida, no hay a dónde
+        // enviar y la solicitud se queda en la cola, a la vista del empleado.
+        function intentarSesionAnonimaEmpresa() {
+          if (!fbAuth || fbUsuario || !empresaRecordada) return;
+          try { fbAuth.signInAnonymously().catch(function () {}); } catch (e) {}
+        }
+        function vaciarColaSolicitudes() {
+          if (!fbDb || !fbUsuario || !empresaActual) return;
+          if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+          colaSolNube.slice().forEach(function (item) {
+            if (!item || !item.solId) return;
+            // Una solicitud apuntada sin empresa (creada antes de conectarse)
+            // se adopta para la empresa activa en este aparato; una de otra
+            // empresa se queda esperando a su empresa.
+            if (item.empresa && item.empresa !== empresaActual) return;
+            refSolicitudes(empresaActual).doc(item.solId).set(item.doc, { merge: true }).then(function () {
+              colaSolNube = colaSolNube.filter(function (x) { return !(x && x.huella === item.huella); });
+              guardarColaSolNube();
+              pintarVacacionesEmpleado();
+              pintarSolicitudesAdmin();
+            }).catch(function () {});
+          });
+        }
+        // Devuelve una promesa que se resuelve true solo si la nube de la
+        // empresa ha confirmado la escritura; false si la solicitud se ha
+        // quedado en la cola, pendiente de enviar.
+        function nubeGuardarSolicitud(sol) {
+          if (!sol || !sol.id) return Promise.resolve(false);
+          encolarSolicitud(sol);
+          if (!fbDb || !empresaActual || !fbUsuario) {
+            intentarSesionAnonimaEmpresa();
+            return Promise.resolve(false);
+          }
+          return refSolicitudes(empresaActual).doc(sol.id).set(docSolicitudDe(sol), { merge: true }).then(function () {
+            colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === sol.id); });
+            guardarColaSolNube();
+            return true;
+          }).catch(function () { return false; });
         }
         function nubeGuardarNombreEmpresa(nombre) {
           if (!fbDb || !modoJefeNube || !empresaActual) return;
           refEmpresa(empresaActual).set({ nombre: nombre || "" }, { merge: true }).catch(function () {});
+        }
+        /* ---------- Ajustes de empresa que viajan por la nube ----------
+           El cierre automático y los medios días son decisiones del jefe
+           para TODA la empresa, pero vivían solo en el almacenamiento del
+           aparato donde se pulsaban: el jefe activaba el cierre en su
+           aparato y el aparato del empleado —donde corre su reloj cada
+           segundo— nunca se enteraba, así que su jornada no se cerraba
+           aunque la opción estuviera encendida en Administración. Ahora el
+           jefe los escribe en el documento de la empresa en Firestore y
+           todos los aparatos de la empresa los reciben en vivo y los
+           aplican a sus ajustes locales. */
+        function nubeGuardarAjustesEmpresa() {
+          if (!fbDb || !modoJefeNube || !empresaActual) return;
+          refEmpresa(empresaActual).set({
+            nombre: ajustes.empresa.nombre || "",
+            cierreAutoActivo: ajustes.cierreAuto.activo === true,
+            mediosDias: ajustes.vacaciones.mediosDias === true
+          }, { merge: true }).catch(function () {});
+        }
+        // Aplica a los ajustes de este aparato lo que llega de la nube.
+        // Devuelve true si algo ha cambiado.
+        function aplicarAjustesEmpresaNube(d) {
+          if (!d) return false;
+          var cambio = false;
+          if (typeof d.cierreAutoActivo === "boolean" && d.cierreAutoActivo !== (ajustes.cierreAuto.activo === true)) { ajustes.cierreAuto.activo = d.cierreAutoActivo; cambio = true; }
+          if (typeof d.mediosDias === "boolean" && d.mediosDias !== (ajustes.vacaciones.mediosDias === true)) { ajustes.vacaciones.mediosDias = d.mediosDias; cambio = true; }
+          if (cambio) guardarAjustes();
+          return cambio;
         }
 
         /* ---------- Espejos locales: lo que llega de la nube manda ---------- */
@@ -6159,15 +6300,30 @@
           nubeSubs.push(refRegistros(uid).onSnapshot(aplicarRegistrosNube, function () {}));
           nubeSubs.push(refSolicitudes(uid).onSnapshot(aplicarSolicitudesNube, function () {}));
           nubeSubs.push(refEmpresa(uid).onSnapshot(function (doc) {
-            if (!doc.exists) return;
-            var nombre = (doc.data() || {}).nombre || "";
+            if (!doc.exists) { nubeGuardarAjustesEmpresa(); return; }
+            var d = doc.data() || {};
+            var cambio = false;
+            var nombre = d.nombre || "";
             if (nombre !== (ajustes.empresa.nombre || "")) {
               ajustes.empresa.nombre = nombre;
               guardarAjustes();
-              pintar();
+              cambio = true;
             }
+            // Cierre automático y medios días: si la nube aún no los tiene
+            // (el jefe los activó antes de que estos ajustes viajaran por la
+            // nube, o en un aparato sin sesión), manda lo de este aparato,
+            // que es el del jefe; si los tiene, se aplican como en cualquier
+            // aparato de la empresa.
+            if (typeof d.cierreAutoActivo === "boolean" || typeof d.mediosDias === "boolean") {
+              if (aplicarAjustesEmpresaNube(d)) cambio = true;
+            } else {
+              nubeGuardarAjustesEmpresa();
+            }
+            if (cambio) pintar();
           }, function () {}));
+          (ajustes.solicitudes || []).forEach(function (s) { if (s && s.id) encolarSolicitud(s); });
           vaciarColaNube();
+          vaciarColaSolicitudes();
         }
         function suscribirEmpleado(empresaId) {
           soltarSubsNube();
@@ -6183,7 +6339,28 @@
           // respuesta del jefe (aprobada o rechazada, con su nota) en cuanto
           // el jefe la pulsa en su Administración.
           nubeSubs.push(refSolicitudes(empresaId).onSnapshot(aplicarSolicitudesNube, function () {}));
+          // El documento de la empresa también: trae su nombre y los ajustes
+          // de empresa del jefe (cierre automático y medios días), para que
+          // este aparato los aplique igual que el del jefe. Sin esta
+          // suscripción, activar el cierre en el aparato del jefe no
+          // encendía nada en el aparato del empleado, que es donde la
+          // comprobación de cada segundo tiene que cerrar su jornada.
+          nubeSubs.push(refEmpresa(empresaId).onSnapshot(function (doc) {
+            if (!doc.exists) return;
+            var d = doc.data() || {};
+            var cambio = false;
+            var nombre = d.nombre || "";
+            if (nombre !== (ajustes.empresa.nombre || "")) {
+              ajustes.empresa.nombre = nombre;
+              guardarAjustes();
+              cambio = true;
+            }
+            if (aplicarAjustesEmpresaNube(d)) cambio = true;
+            if (cambio) pintar();
+          }, function () {}));
+          (ajustes.solicitudes || []).forEach(function (s) { if (s && s.id) encolarSolicitud(s); });
           vaciarColaNube();
+          vaciarColaSolicitudes();
         }
         /* Datos de un empleado local para subirlo a la nube: el PIN en claro solo se
            usa para calcular su resumen SHA-256; a la nube nunca sube el PIN. */
@@ -6243,7 +6420,7 @@
           });
         }
         function activarJefeNube(user) {
-          if (empresaActual === user.uid && modoJefeNube) { vaciarColaNube(); return; }
+          if (empresaActual === user.uid && modoJefeNube) { vaciarColaNube(); vaciarColaSolicitudes(); return; }
           empresaActual = user.uid;
           modoJefeNube = true;
           qrTextoPintado = null;
@@ -6253,7 +6430,7 @@
         }
         function activarEmpleadoNube() {
           if (!empresaRecordada) return;
-          if (empresaActual === empresaRecordada && !modoJefeNube) { vaciarColaNube(); return; }
+          if (empresaActual === empresaRecordada && !modoJefeNube) { vaciarColaNube(); vaciarColaSolicitudes(); return; }
           empresaActual = empresaRecordada;
           modoJefeNube = false;
           qrTextoPintado = null;
@@ -6323,6 +6500,7 @@
           if (nubeIniciada) return;
           nubeIniciada = true;
           window.addEventListener("online", vaciarColaNube);
+          window.addEventListener("online", vaciarColaSolicitudes);
           if (window.location.protocol === "file:") return;
           if (typeof window.firebase === "undefined" || !firebase.initializeApp) return;
           try {
