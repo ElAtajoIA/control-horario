@@ -319,6 +319,43 @@
         padding: 26px 0;
         display: flex; flex-direction: column; gap: 10px;
       }
+      /* Detalle por tramos: solo se ve si el administrador elige «Por tramos» */
+      .tramos-hoy {
+        border-bottom: 1px solid var(--line);
+        padding: 22px 0 26px;
+        display: flex; flex-direction: column; gap: 12px;
+      }
+      .tramos-hoy .ca-etiqueta { font-size: 22px; }
+      .tramo-fila {
+        display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px;
+        padding: 12px 0; border-top: 1px solid var(--line);
+        font-size: 18px;
+      }
+      .tramo-fila:first-child { border-top: 0; padding-top: 2px; }
+      .tramo-nombre { font-weight: 700; min-width: 110px; }
+      .tramo-horas { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+      .tramo-duracion { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .tramo-duracion.en-curso { color: var(--accent-text); }
+      /* Selector «Cómo se ven las horas» en Administración, igual que Aspecto */
+      .modo-lista { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 14px; }
+      @media (min-width: 700px) { .modo-lista { grid-template-columns: 1fr 1fr; } }
+      .modo-opcion {
+        display: flex; flex-direction: column; gap: 10px; text-align: left; width: 100%;
+        min-height: 56px; padding: 18px; cursor: pointer;
+        background: var(--bg); color: var(--ink); border: 2px solid var(--control); border-radius: 0;
+        font-size: 18px; font-family: inherit;
+      }
+      body[data-skin="7"] .modo-opcion { border-radius: 14px; }
+      body[data-skin="5"] .modo-opcion { border: 2px solid #1A1A1A; }
+      .modo-opcion.activa { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--accent); }
+      .modo-nombre { font-size: 21px; font-weight: 700; line-height: 1.2; }
+      .modo-desc { font-size: 16px; color: var(--ink-soft); line-height: 1.45; }
+      .modo-ejemplo {
+        background: var(--bg-soft); padding: 14px 16px; font-size: 16px; line-height: 1.5; width: 100%;
+      }
+      .modo-ejemplo strong { font-variant-numeric: tabular-nums; }
+      .modo-estado { font-size: 17px; font-weight: 700; color: var(--accent-text); }
+      .modo-opcion:not(.activa) .modo-estado { color: var(--ink-soft); font-weight: 500; }
       .cuenta-atras { gap: 10px; }
       /* Reloj digital de siete segmentos, tipo cuenta atrás de bomba:
          panel oscuro, dígitos DSEG7 en rojo luminoso y segmentos apagados al fondo */
@@ -774,6 +811,12 @@
           <span class="ca-grande digital-bomba" id="total-hoy">00:00:00</span>
         </div>
 
+        <div class="tramos-hoy" id="tramos-hoy" aria-live="polite" hidden>
+          <span class="ca-etiqueta">Por tramos</span>
+          <div id="tramos-lista"></div>
+          <span class="ca-detalle" id="tramos-nota"></span>
+        </div>
+
         <h2 class="paso">3. Pulsa el botón que toca</h2>
         <div class="acciones">
           <button type="button" class="fichar entrar" id="btn-entrar">Entrar<small>Empiezo a trabajar</small></button>
@@ -1072,6 +1115,32 @@
         </div>
         </div>
 
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-modo-jornada"><span>Cómo se ven las horas</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-modo-jornada" hidden>
+        <div class="tarjeta" style="margin-top:0;">
+          <p style="margin:0 0 12px; font-size:18px;"><strong>Esto lo eliges tú, el administrador.</strong> Igual que eliges el aspecto en la sección de arriba, aquí eliges cómo quieres trabajar y cómo ven las horas tus empleados. El empleado no puede cambiarlo: ve lo que tú hayas dejado puesto aquí.</p>
+          <p class="pin-ayuda" style="margin-bottom:10px;">No cambia la forma de fichar —sigue siendo Entrar, Pausa, Volver y Salir— ni cambia las horas que tocan cada día. Solo cambia <strong>cómo se enseñan</strong> las horas ya fichadas en la pantalla del empleado y en «El equipo hoy».</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Si tu equipo hace jornada seguida</strong> (entra por la mañana y sale al terminar, con pausas cortas), deja «Total del día»: es lo más sencillo, un solo número.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Si tu equipo hace jornada partida</strong> (trabaja por la mañana, para a comer y vuelve por la tarde), elige «Por tramos»: además del total del día, cada empleado verá cuánto ha durado cada tramo por separado, por ejemplo cuánto ha hecho de mañana y cuánto de tarde. Así se comprueba de un vistazo si un tramo se ha quedado corto o largo, sin tener que restar horas a mano.</p>
+          <p class="pin-ayuda">Al pulsar una opción se aplica al momento para todos y queda guardada en este aparato. Puedes cambiar de una a otra cuando quieras: los fichajes guardados no se tocan, solo cambia cómo se muestran.</p>
+          <div class="modo-lista" id="modo-lista">
+            <button type="button" class="modo-opcion" data-modo-val="total" aria-pressed="true">
+              <span class="modo-nombre">Total del día</span>
+              <span class="modo-desc">Como hasta ahora. Se ven los dos relojes de siempre —lo que te queda y lo que llevas— con un solo total para todo el día. Las pausas paran los relojes y al volver siguen donde estaban.</span>
+              <span class="modo-ejemplo">Ejemplo — Hoy llevas trabajado <strong>5 h 45 min</strong> · Te quedan <strong>2 h 15 min</strong></span>
+              <span class="modo-estado">En uso</span>
+            </button>
+            <button type="button" class="modo-opcion" data-modo-val="tramos" aria-pressed="false">
+              <span class="modo-nombre">Por tramos</span>
+              <span class="modo-desc">Para jornada partida. Debajo de los dos relojes aparece el desglose de cada tramo con su hora de inicio, su hora de fin y cuánto ha durado. El total del día se sigue viendo igual, arriba.</span>
+              <span class="modo-ejemplo">Ejemplo — <strong>Mañana:</strong> 09:00–13:30 · <strong>4 h 30 min</strong><br /><strong>Tarde:</strong> 16:00–17:15 · <strong>1 h 15 min</strong><br />Total del día: <strong>5 h 45 min</strong></span>
+              <span class="modo-estado">Pulsa para usarlo</span>
+            </button>
+          </div>
+          <p class="form-ok" id="modo-ok" role="status"></p>
+        </div>
+        </div>
+
         <button type="button" class="reiniciar" id="btn-reiniciar">Borrar datos de prueba</button>
         <p class="nota-final">Al borrar, se eliminan todos los fichajes guardados en este dispositivo, para empezar de cero. Los empleados y el PIN se quedan como están.</p>
       </section>
@@ -1203,6 +1272,36 @@
           pintarAspecto();
         }
         aplicarSkin(ajustes.skin, false);
+        // Cómo se ven las horas: «total» (como siempre) o «tramos» (jornada partida
+        // desglosada). Lo decide solo el administrador, desde Administración →
+        // «Cómo se ven las horas», igual que el aspecto. El empleado no lo cambia.
+        var MODOS_JORNADA = { "total": true, "tramos": true };
+        if (typeof ajustes.vistaJornada !== "string" || !MODOS_JORNADA[ajustes.vistaJornada]) ajustes.vistaJornada = "total";
+        var modoRecienCambiado = false;
+        function pintarModoJornada() {
+          var ops = document.querySelectorAll(".modo-opcion");
+          for (var i = 0; i < ops.length; i++) {
+            var activa = ops[i].getAttribute("data-modo-val") === ajustes.vistaJornada;
+            ops[i].classList.toggle("activa", activa);
+            ops[i].setAttribute("aria-pressed", activa ? "true" : "false");
+            var est = ops[i].querySelector(".modo-estado");
+            if (est) est.textContent = activa ? "En uso" : "Pulsa para usarlo";
+          }
+          var okEl = document.getElementById("modo-ok");
+          if (okEl) {
+            okEl.textContent = modoRecienCambiado ? "✔ Guardado: así verán las horas todos los empleados" : "";
+            okEl.className = "form-ok" + (modoRecienCambiado ? " visible" : "");
+          }
+        }
+        function aplicarModoJornada(modo, guardar) {
+          if (!MODOS_JORNADA[modo]) modo = "total";
+          ajustes.vistaJornada = modo;
+          if (guardar) {
+            guardarAjustes();
+            modoRecienCambiado = true;
+          }
+          pintarModoJornada();
+        }
         function esc(s) {
           return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         }
@@ -1254,6 +1353,68 @@
           var h = Math.floor(min / 60);
           var resto = min % 60;
           return h + " h " + (resto < 10 ? "0" : "") + resto + " min";
+        }
+        /* ---------- Base de tramos ----------
+           Cada tramo es un rato seguido de trabajo: empieza con Entrada o Volver
+           y termina con Pausa o Salida. Si el último tramo sigue abierto, su fin
+           es «ahora». Esta es la base que usa la vista «Por tramos»: sin esta
+           función no hay nada que desglosar, con ella el total es la suma de
+           los tramos y cada tramo se puede enseñar por separado. */
+        function tramosDeEventos(eventos, hastaMs) {
+          var tramos = [], inicio = null, ahora = (typeof hastaMs === "number" ? hastaMs : Date.now());
+          for (var i = 0; i < eventos.length; i++) {
+            var e = eventos[i];
+            if (e.tipo === "entrada" || e.tipo === "volver") { if (inicio === null) inicio = e.t; }
+            else if ((e.tipo === "pausa" || e.tipo === "salida") && inicio !== null) {
+              tramos.push({ inicio: inicio, fin: e.t, ms: e.t - inicio, abierto: false });
+              inicio = null;
+            }
+          }
+          if (inicio !== null) tramos.push({ inicio: inicio, fin: null, ms: ahora - inicio, abierto: true });
+          return tramos;
+        }
+        // Nombre de cada tramo: con horario de mañana y tarde (tipo P) se llaman
+        // Mañana y Tarde; en cualquier otro caso, Tramo 1, Tramo 2…
+        function nombreTramo(emp, indice, totalTramos) {
+          try {
+            var h = (emp && emp.horario) || {};
+            var d = h[String(new Date().getDay())];
+            if (d && d.tipo === "P" && totalTramos >= 2) {
+              if (indice === 0) return "Mañana";
+              if (indice === 1) return "Tarde";
+            }
+          } catch (e) {}
+          return "Tramo " + (indice + 1);
+        }
+        function pintarTramosHoy(emp) {
+          var bloque = document.getElementById("tramos-hoy");
+          if (!bloque) return;
+          var porTramos = ajustes.vistaJornada === "tramos";
+          bloque.hidden = !porTramos;
+          if (!porTramos || !emp) return;
+          var eventos = eventosDe(emp.id);
+          var tramos = tramosDeEventos(eventos);
+          var lista = document.getElementById("tramos-lista");
+          var nota = document.getElementById("tramos-nota");
+          lista.innerHTML = "";
+          if (!tramos.length) {
+            nota.textContent = "Todavía no hay tramos hoy. Cuando fiches la entrada empezará el primer tramo.";
+            return;
+          }
+          tramos.forEach(function (tr, idx) {
+            var fila = document.createElement("div");
+            fila.className = "tramo-fila";
+            var horasTxt = tr.abierto
+              ? "desde las " + horaTexto(tr.inicio) + " · en curso"
+              : horaTexto(tr.inicio) + " – " + horaTexto(tr.fin);
+            fila.innerHTML = '<span class="tramo-nombre">' + esc(nombreTramo(emp, idx, tramos.length)) + '</span>' +
+              '<span class="tramo-horas">' + esc(horasTxt) + '</span>' +
+              '<span class="tramo-duracion' + (tr.abierto ? " en-curso" : "") + '">' + duracionTexto(tr.ms) + '</span>';
+            lista.appendChild(fila);
+          });
+          nota.textContent = tramos.length > 1
+            ? "Total del día: " + duracionTexto(trabajadoMs(eventos)) + " — la suma de los " + tramos.length + " tramos."
+            : "Cuando hagas una pausa, este tramo se cerrará y al volver empezará el siguiente.";
         }
         // Formato de reloj digital HH:MM:SS para los dos relojes de siete segmentos.
         function duracionDigital(ms) {
@@ -1391,6 +1552,8 @@
             document.getElementById("btn-volver").disabled = true;
             document.getElementById("btn-salir").disabled = true;
             document.getElementById("total-hoy").textContent = "00:00:00";
+            var tramosSinEmp = document.getElementById("tramos-hoy");
+            if (tramosSinEmp) tramosSinEmp.hidden = true;
             document.getElementById("timeline").innerHTML = "";
             document.getElementById("timeline-vacio").style.display = "block";
             var conf0 = document.getElementById("confirmacion");
@@ -1462,6 +1625,7 @@
           conf.className = "confirmacion" + (mensaje ? " visible" : "");
 
           document.getElementById("total-hoy").textContent = duracionDigital(trabajadoMs(eventos));
+          pintarTramosHoy(emp);
           var tl = document.getElementById("timeline");
           tl.innerHTML = "";
           eventos.forEach(function (e) {
@@ -1550,12 +1714,21 @@
             } else {
               registros = '<p class="vacio">Sin fichajes hoy.</p>';
             }
+            var tramosTxt = "";
+            if (ajustes.vistaJornada === "tramos") {
+              var trs = tramosDeEventos(eventos);
+              if (trs.length) {
+                tramosTxt = '<div style="flex-basis:100%;">Por tramos: <strong>' + trs.map(function (tr, idx) {
+                  return esc(nombreTramo(emp, idx, trs.length)) + " " + duracionTexto(tr.ms) + (tr.abierto ? " (en curso)" : "");
+                }).join(" · ") + '</strong></div>';
+              }
+            }
             card.innerHTML =
               '<div class="cab"><span class="nombre">' + esc(emp.nombre) + '</span>' +
               '<span class="sello-mini ' + estado + '">' + ESTADO_TEXTO[estado] + '</span></div>' +
               '<div class="datos">' +
               '<div>Entrada: <strong>' + (entrada ? horaTexto(entrada.t) : "—") + '</strong></div>' +
-              '<div>Horas de hoy: <strong>' + duracionTexto(trabajadoMs(eventos)) + '</strong></div>' +
+              '<div>Horas de hoy: <strong>' + duracionTexto(trabajadoMs(eventos)) + '</strong></div>' + tramosTxt +
               '<div>Puesto: <strong>' + esc(emp.puesto) + '</strong></div>' +
               '<div>Contrato: <strong>' + horasTexto(horasContratoDe(emp)) + ' al día</strong></div>' +
               '<div>Horario de hoy: <strong>' + (segsHoy.length ? resumenSegmentos(segsHoy) : "Sin horario") + '</strong></div>' +
@@ -1941,6 +2114,7 @@
           pintarEmpresaAdmin();
           pintarGoogle();
           pintarAspecto();
+          pintarModoJornada();
           if (!hayFocoEnAdmin()) pintarEmpleadosAdmin();
         }
 
@@ -3474,6 +3648,18 @@
           })(skinOps[so]);
         }
 
+        /* ---------- Cómo se ven las horas: solo lo cambia el administrador ---------- */
+        var modoOps = document.querySelectorAll(".modo-opcion");
+        for (var mo = 0; mo < modoOps.length; mo++) {
+          (function (btn) {
+            btn.addEventListener("click", function () {
+              aplicarModoJornada(btn.getAttribute("data-modo-val"), true);
+              pintar();
+            });
+          })(modoOps[mo]);
+        }
+        pintarModoJornada();
+
         function reloj() {
           var texto = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
           document.getElementById("reloj").textContent = texto;
@@ -3490,6 +3676,7 @@
           if (emp && zona && !zona.hidden && fichajeId === emp.id && !cambiandoPin) {
             pintarCuentaAtras(emp);
             document.getElementById("total-hoy").textContent = duracionDigital(trabajadoMs(eventosDe(emp.id)));
+            pintarTramosHoy(emp);
           }
         }, 1000);
         setInterval(pintar, 30000);
