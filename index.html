@@ -1544,6 +1544,19 @@
         }
         function enviarInvitacion(emp) {
           if (!emp || !emp.correo) return;
+          // Nunca se manda un enlace sin empresa: sin ?empresa= la app que abre el
+          // empleado no reconoce ninguna empresa y le dice que no hay empleados.
+          if (!enlaceEmpresa()) {
+            marcarEmpPendienteNube(emp.id);
+            notasGuardado[emp.id] = "⚠ La invitación no se ha enviado: tu empresa aún no está activa en la nube y el enlace no la llevaría. Entra con Google desde la rueda dentada y vuelve a enviarla.";
+            if (ultimoAnadidoId === emp.id) {
+              document.getElementById("nuevo-invitacion-texto").textContent = notasGuardado[emp.id];
+              document.getElementById("btn-invitacion-nuevo").hidden = false;
+              document.getElementById("nuevo-invitacion").hidden = false;
+            }
+            pintarAdmin();
+            return;
+          }
           enviarInvitacionPorGmail(emp).then(function () {
             notaInvitacionEnviada(emp);
             pintarAdmin();
@@ -1551,6 +1564,33 @@
             notaInvitacionFallida(emp);
             pintarAdmin();
             enviarInvitacionPorCorreoApp(emp);
+          });
+        }
+        /* Alta completa del empleado: primero se escribe en la nube (Firestore,
+           companies/{uid del jefe}/employees, creando la empresa si hace falta) y
+           solo entonces sale el correo, cuyo enlace ya lleva ?empresa={uid}. Si la
+           nube no responde, el correo NO sale —saldría con un enlace inútil— y el
+           empleado queda en la cola de pendientes para subirse solo al entrar. */
+        function guardarEnNubeYEnviarInvitacion(emp) {
+          if (!emp || !emp.correo) return;
+          var esNuevo = ultimoAnadidoId === emp.id;
+          if (esNuevo) {
+            document.getElementById("nuevo-invitacion-texto").textContent = "Guardando a " + emp.nombre + " en la nube de tu empresa…";
+            document.getElementById("btn-invitacion-nuevo").hidden = true;
+            document.getElementById("nuevo-invitacion").hidden = false;
+          }
+          subirEmpleadoNube(emp).then(function (ok) {
+            if (!ok || !enlaceEmpresa()) {
+              notasGuardado[emp.id] = "⚠ " + emp.nombre + " está guardado en este aparato, pero tu empresa no ha respondido en la nube, así que el correo NO se ha enviado: llevaría un enlace sin tu empresa y el empleado no podría fichar. Entra con Google desde la rueda dentada y pulsa «Enviar invitación por correo» otra vez.";
+              if (esNuevo) {
+                document.getElementById("nuevo-invitacion-texto").textContent = notasGuardado[emp.id];
+                document.getElementById("btn-invitacion-nuevo").hidden = false;
+                document.getElementById("nuevo-invitacion").hidden = false;
+              }
+              pintarAdmin();
+              return;
+            }
+            enviarInvitacion(emp);
           });
         }
         function bloqueInvitacionHTML(emp) {
@@ -1650,7 +1690,7 @@
             var errorEl = card.querySelector(".form-error");
 
             if (btnInvitacion) {
-              btnInvitacion.addEventListener("click", function () { enviarInvitacion(emp); });
+              btnInvitacion.addEventListener("click", function () { guardarEnNubeYEnviarInvitacion(emp); });
             }
 
             // Horario: al cambiar el turno de un día se muestran sus horas; los botones
@@ -2209,7 +2249,7 @@
 
         /* ---------- Añadir empleado ---------- */
         document.getElementById("btn-invitacion-nuevo").addEventListener("click", function () {
-          enviarInvitacion(empleadoPorId(ultimoAnadidoId));
+          guardarEnNubeYEnviarInvitacion(empleadoPorId(ultimoAnadidoId));
         });
         document.getElementById("btn-anadir").addEventListener("click", function () {
           var errorEl = document.getElementById("nuevo-error");
@@ -2251,9 +2291,12 @@
           document.getElementById("btn-invitacion-nuevo").hidden = !correo;
           document.getElementById("nuevo-invitacion").hidden = false;
           pintar();
-          // La invitación sale sola desde el correo de Google del jefe; si el envío
-          // automático falla, se abre su app de correo para enviarla desde ahí.
-          enviarInvitacion(nuevo);
+          // Primero el alta en la nube y después el correo, con el enlace ya con
+          // ?empresa=: si la nube no responde, el correo no sale y el empleado
+          // queda pendiente de subir. Sin correo no hay invitación que enviar,
+          // pero el alta en la nube se intenta igualmente (fichará por el QR).
+          if (correo) guardarEnNubeYEnviarInvitacion(nuevo);
+          else subirEmpleadoNube(nuevo);
         });
 
         /* ---------- Mi empresa: subir logo, guardar y quitar ----------
@@ -2349,7 +2392,10 @@
            mandan; Drive es solo la copia de archivo. La copia JSON no lleva los PIN de los
            empleados: son solo suyos y el jefe nunca los ve, ni siquiera en su Drive. */
         var GOOGLE_CLIENT_ID = "704836709347-nff77eqsavbfl620sobbbpri4nupjrfc.apps.googleusercontent.com";
-        var GOOGLE_SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/gmail.send";
+        // openid, email y profile van a propósito: sin ellos el token de Google no
+        // identifica al jefe y Firebase rechaza la sesión de la nube, con lo que el
+        // alta del empleado nunca llega a Firestore y el enlace sale sin empresa.
+        var GOOGLE_SCOPES = "openid email profile https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/gmail.send";
         var googleToken = null;          // solo en memoria, nunca se guarda
         var googleTokenExpira = 0;
         var googleTokenClient = null;
@@ -2420,7 +2466,13 @@
           });
         }
         function asegurarTokenGoogle(silencioso) {
-          if (googleToken && Date.now() < googleTokenExpira - 60000) return Promise.resolve();
+          if (googleToken && Date.now() < googleTokenExpira - 60000) {
+            // Con el token ya válido también se reintenta la sesión de la nube: si
+            // falló al pedir el token, Gmail seguiría funcionando pero el alta del
+            // empleado no llegaría a Firestore en toda la sesión.
+            nubeEntrarConTokenGoogle(googleToken);
+            return Promise.resolve();
+          }
           return pedirTokenGoogle(silencioso);
         }
         function mensajeErrorEntradaGoogle(e) {
@@ -3372,6 +3424,9 @@
         var nubeSubs = [];
         var nubeIniciada = false;
         var anonIntentado = false;
+        var anonReintentos = 0;
+        var nubeEntradaEnCurso = null;  // promesa de la entrada del jefe en la nube, si está en marcha
+        var nubeJefeEsperas = [];       // avisos pendientes de «la empresa ya está activa en la nube»
         var empresaRecordada = "";
         try { empresaRecordada = localStorage.getItem(CLAVE_EMPRESA_NUBE) || ""; } catch (e) {}
         // El enlace de invitación manda: ?empresa={uid del jefe} se recuerda en este aparato.
@@ -3503,13 +3558,39 @@
             pinCreado: pinCreadoDe(emp)
           };
         }
+        /* ---------- Cola de empleados pendientes de subir a la nube ----------
+           Si al dar de alta (o al guardar) la empresa aún no está activa en la nube,
+           el empleado no se pierde: queda apuntado aquí, en este aparato, y se sube
+           solo en cuanto la sesión del jefe se activa (ver reconciliarEmpleadosNube).
+           Antes el alta salía en silencio sin escribir nada y Firestore quedaba vacío. */
+        var CLAVE_COLA_EMP_NUBE = "control-horario-cola-empleados-v1";
+        var colaEmpNube = (function () {
+          try { var c = JSON.parse(localStorage.getItem(CLAVE_COLA_EMP_NUBE) || "[]"); return Array.isArray(c) ? c : []; } catch (e) { return []; }
+        })();
+        function guardarColaEmpNube() {
+          try { localStorage.setItem(CLAVE_COLA_EMP_NUBE, JSON.stringify(colaEmpNube)); } catch (e) {}
+        }
+        function marcarEmpPendienteNube(id) {
+          if (colaEmpNube.indexOf(id) < 0) { colaEmpNube.push(id); guardarColaEmpNube(); }
+        }
+        function desmarcarEmpPendienteNube(id) {
+          colaEmpNube = colaEmpNube.filter(function (x) { return x !== id; });
+          guardarColaEmpNube();
+        }
+        // Escribe al empleado en Firestore creando antes el documento de la empresa
+        // si hace falta. Devuelve true solo si la nube ha confirmado la escritura.
         function nubeAnadirEmpleado(emp) {
-          if (!fbDb || !modoJefeNube || !empresaActual) return;
-          refEmpleados(empresaActual).doc(emp.id).set(datosEmpleadoNube(emp)).catch(function () {});
+          if (!fbDb || !modoJefeNube || !empresaActual) { marcarEmpPendienteNube(emp.id); return Promise.resolve(false); }
+          return refEmpresa(empresaActual).set({ nombre: ajustes.empresa.nombre || "" }, { merge: true })
+            .then(function () { return refEmpleados(empresaActual).doc(emp.id).set(datosEmpleadoNube(emp)); })
+            .then(function () { desmarcarEmpPendienteNube(emp.id); return true; })
+            .catch(function () { marcarEmpPendienteNube(emp.id); return false; });
         }
         function nubeGuardarEmpleado(emp) {
-          if (!fbDb || !modoJefeNube || !empresaActual) return;
-          refEmpleados(empresaActual).doc(emp.id).set(datosEmpleadoNube(emp), { merge: true }).catch(function () {});
+          if (!fbDb || !modoJefeNube || !empresaActual) { marcarEmpPendienteNube(emp.id); return; }
+          refEmpleados(empresaActual).doc(emp.id).set(datosEmpleadoNube(emp), { merge: true })
+            .then(function () { desmarcarEmpPendienteNube(emp.id); })
+            .catch(function () { marcarEmpPendienteNube(emp.id); });
         }
         function nubeActualizarEmpleado(emp, campos) {
           if (!fbDb || !empresaActual) return;
@@ -3620,31 +3701,56 @@
           nubeSubs.push(refEmpleados(empresaId).onSnapshot(aplicarEmpleadosNube, function () {}));
           vaciarColaNube();
         }
+        /* Datos de un empleado local para subirlo a la nube: el PIN en claro solo se
+           usa para calcular su resumen SHA-256; a la nube nunca sube el PIN. */
+        function datosEmpleadoParaSubir(emp) {
+          var datosEmp = datosEmpleadoNube(emp);
+          if (emp.pinHash) return Promise.resolve(datosEmp);
+          if (!pinCreadoDe(emp)) { datosEmp.pinHash = ""; datosEmp.pinCreado = false; return Promise.resolve(datosEmp); }
+          return sha256Hex(emp.pin || "").then(function (h) {
+            datosEmp.pinHash = h;
+            datosEmp.pinCreado = true;
+            return datosEmp;
+          });
+        }
+        /* Reconciliación al entrar el jefe: todo empleado de este aparato que aún no
+           esté en la nube se sube (los creados antes de la nube y los que quedaron
+           en la cola de pendientes). Los que ya están en la nube no se tocan, para
+           no pisar lo que el empleado haya hecho desde su móvil (su PIN, p. ej.).
+           También crea el documento de la empresa si aún no existe. */
+        function reconciliarEmpleadosNube(uid) {
+          return refEmpleados(uid).get().then(function (snap) {
+            var enNube = {};
+            snap.forEach(function (d) { enNube[d.id] = true; });
+            var subidas = [refEmpresa(uid).set({ nombre: ajustes.empresa.nombre || "" }, { merge: true }).catch(function () {})];
+            ajustes.empleados.forEach(function (emp) {
+              if (enNube[emp.id]) { desmarcarEmpPendienteNube(emp.id); return; }
+              subidas.push(datosEmpleadoParaSubir(emp).then(function (datosEmp) {
+                return refEmpleados(uid).doc(emp.id).set(datosEmp);
+              }).then(function () { desmarcarEmpPendienteNube(emp.id); }, function () { marcarEmpPendienteNube(emp.id); }));
+            });
+            return Promise.all(subidas);
+          }).catch(function () {});
+        }
         /* Primera entrada del jefe: si la empresa de la nube está vacía y este aparato ya
            tiene empleados y fichajes locales, se suben una sola vez para no perder nada.
-           Los PIN locales se suben solo como resumen SHA-256. */
+           Los PIN locales se suben solo como resumen SHA-256. En entradas siguientes
+           basta la reconciliación de empleados que falten en la nube. */
         function migrarLocalANube(uid) {
-          if (ajustes.nubeMigrado) { suscribirJefe(uid); return; }
+          if (ajustes.nubeMigrado) {
+            reconciliarEmpleadosNube(uid).then(function () { suscribirJefe(uid); });
+            return;
+          }
           refEmpleados(uid).get().then(function (snap) {
             var subidas = [];
-            if (snap.empty && ajustes.empleados.length) {
-              ajustes.empleados.forEach(function (emp) {
-                var creado = pinCreadoDe(emp);
-                subidas.push((creado ? sha256Hex(emp.pin || "") : Promise.resolve("")).then(function (h) {
-                  var datosEmp = datosEmpleadoNube(emp);
-                  datosEmp.pinHash = h;
-                  datosEmp.pinCreado = creado;
-                  return refEmpleados(uid).doc(emp.id).set(datosEmp);
-                }));
-              });
+            if (snap.empty) {
               Object.keys(datos).forEach(function (empId) {
                 Object.keys(datos[empId]).forEach(function (fecha) {
                   subidas.push(refRegistros(uid).doc(idRegistroDe(empId, fecha)).set(docRegistroDe(empId, fecha), { merge: true }));
                 });
               });
             }
-            subidas.push(refEmpresa(uid).set({ nombre: ajustes.empresa.nombre || "" }, { merge: true }));
-            return Promise.all(subidas);
+            return Promise.all(subidas).then(function () { return reconciliarEmpleadosNube(uid); });
           }).then(function () {
             ajustes.nubeMigrado = true;
             guardarAjustes();
@@ -3658,6 +3764,7 @@
           modoJefeNube = true;
           qrTextoPintado = null;
           pintarQR();
+          avisarJefeNube();
           migrarLocalANube(user.uid);
         }
         function activarEmpleadoNube() {
@@ -3672,14 +3779,57 @@
 
         /* ---------- Entrada y salida de la nube ---------- */
         // La entrada con Google de la rueda dentada da también la sesión de Firebase.
+        // Sin esta sesión no hay empresa en la nube: ni se escribe el alta del
+        // empleado ni el enlace de invitación puede llevar ?empresa=. Por eso la
+        // entrada devuelve su promesa y el alta la espera antes de enviar el correo.
         function nubeEntrarConTokenGoogle(token) {
-          if (!fbAuth || typeof window.firebase === "undefined") return;
+          if (!fbAuth || typeof window.firebase === "undefined") return Promise.resolve(false);
           var u = fbAuth.currentUser;
-          if (u && !u.isAnonymous) return;
+          if (u && !u.isAnonymous) return Promise.resolve(true);
+          if (nubeEntradaEnCurso) return nubeEntradaEnCurso;
           try {
             var cred = firebase.auth.GoogleAuthProvider.credential(null, token);
-            fbAuth.signInWithCredential(cred).catch(function () {});
-          } catch (e) {}
+            nubeEntradaEnCurso = fbAuth.signInWithCredential(cred).then(function () {
+              nubeEntradaEnCurso = null;
+              return true;
+            }, function () {
+              nubeEntradaEnCurso = null;
+              return false;
+            });
+            return nubeEntradaEnCurso;
+          } catch (e) { return Promise.resolve(false); }
+        }
+        function avisarJefeNube() {
+          var lista = nubeJefeEsperas;
+          nubeJefeEsperas = [];
+          lista.forEach(function (f) { try { f(true); } catch (e) {} });
+        }
+        function esperarJefeNube(ms) {
+          if (empresaActual && modoJefeNube) return Promise.resolve(true);
+          return new Promise(function (resolve) {
+            var hecho = false;
+            var fin = function (ok) { if (!hecho) { hecho = true; resolve(ok); } };
+            nubeJefeEsperas.push(fin);
+            setTimeout(function () { fin(!!(empresaActual && modoJefeNube)); }, ms || 9000);
+          });
+        }
+        // Deja la empresa activa en la nube (sesión de Firebase del jefe) o devuelve
+        // false si no se consigue: el alta no debe seguir sin empresa, porque el
+        // correo saldría con un enlace que no reconoce a ningún empleado.
+        function asegurarSesionNubeJefe() {
+          if (empresaActual && modoJefeNube) return Promise.resolve(true);
+          if (!fbAuth || !fbDb) return Promise.resolve(false);
+          var intento = googleToken ? nubeEntrarConTokenGoogle(googleToken) : Promise.resolve(false);
+          return intento.then(function () { return esperarJefeNube(9000); });
+        }
+        // Sube un empleado a la nube dejando la sesión del jefe activa primero.
+        function subirEmpleadoNube(emp) {
+          return asegurarTokenGoogle(true).then(function () { return asegurarSesionNubeJefe(); })
+            .then(function (ok) {
+              if (!ok || !empresaActual) { marcarEmpPendienteNube(emp.id); return false; }
+              return nubeAnadirEmpleado(emp);
+            })
+            .catch(function () { marcarEmpPendienteNube(emp.id); return false; });
         }
         function nubeSalir() {
           if (fbAuth) { try { fbAuth.signOut().catch(function () {}); } catch (e) {} }
@@ -3710,7 +3860,18 @@
             pintar();
             if (empresaRecordada && !anonIntentado) {
               anonIntentado = true;
-              fbAuth.signInAnonymously().catch(function () {});
+              // Si la entrada anónima falla (un corte de red, p. ej.), se reintenta
+              // unas veces: antes un solo fallo dejaba al empleado sin empresa y
+              // con el «Aún no hay empleados» para toda la visita.
+              var intentarAnon = function () {
+                fbAuth.signInAnonymously().catch(function () {
+                  anonReintentos++;
+                  if (anonReintentos <= 12 && !fbUsuario && empresaRecordada) {
+                    setTimeout(intentarAnon, 5000);
+                  }
+                });
+              };
+              intentarAnon();
             }
           });
         }
