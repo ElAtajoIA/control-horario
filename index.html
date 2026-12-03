@@ -194,6 +194,15 @@
       }
       .scan-estado { margin-top: 14px; }
       .reg-info { font-size: 18px; font-weight: 500; margin: 4px 0 16px; }
+      /* Al elegir empleado la pantalla baja sola hasta el PIN: que no quede pegado arriba */
+      #fichar-pin { scroll-margin-top: 16px; }
+      /* En una pantalla de móvil no se enseña el gráfico del QR del local (no te lo
+         puedes escanear a ti mismo); el panel se queda con el botón de escanear con
+         la cámara. En tablet y en el PC del local el QR sí se ve. La detección por
+         aparato está en el script (esTelefonoMovil); esto cubre la pantalla estrecha. */
+      @media (max-width: 620px) {
+        #qr-grafico { display: none; }
+      }
 
       /* ===== Puerta con PIN ===== */
       .pin-tarjeta { text-align: center; }
@@ -768,7 +777,7 @@
 
       <!-- ============ VISTA EMPLEADO ============ -->
       <section id="vista-empleado" aria-label="Vista del empleado">
-        <div class="quien">
+        <div class="quien" id="quien-bloque">
           <label class="paso-label" for="sel-empleado">¿Quién eres?</label>
           <select id="sel-empleado" class="select-empleado"></select>
           <p class="vacio" id="sin-empleados" hidden>Aún no hay empleados, añádelos en Administración.</p>
@@ -776,9 +785,12 @@
 
         <div class="qr-zona" id="qr-zona">
           <div class="qr-panel" id="qr-panel">
-            <div id="qr-local"></div>
-            <p class="qr-caption">QR del local</p>
-            <p class="pin-ayuda">Este es el QR del local. Apunta la cámara de tu móvil a este QR, o pulsa el botón de abajo para abrir la cámara de este aparato y leer el QR del local.</p>
+            <div id="qr-grafico">
+              <div id="qr-local"></div>
+              <p class="qr-caption">QR del local</p>
+              <p class="pin-ayuda">Este es el QR del local. Apunta la cámara de tu móvil a este QR, o pulsa el botón de abajo para abrir la cámara de este aparato y leer el QR del local.</p>
+            </div>
+            <p class="pin-ayuda" id="qr-movil-nota" hidden>Estás en tu móvil: no te enseñamos el QR del local porque no te lo puedes escanear a ti mismo. Escanea con tu cámara el QR que hay en el local, o sigue sin escanear.</p>
             <button type="button" class="fichar entrar" id="btn-escanear">Escanear con la cámara<small>Abre la cámara trasera para leer el QR del local</small></button>
             <div id="scan-panel" hidden>
               <div class="scan-marco">
@@ -1569,6 +1581,8 @@
           var badge = document.getElementById("estado-badge");
           var detalleEl = document.getElementById("estado-detalle");
           if (!emp) {
+            var quienSinEmp = document.getElementById("quien-bloque");
+            if (quienSinEmp) quienSinEmp.hidden = false;
             document.getElementById("fichar-pin").hidden = true;
             document.getElementById("fichar-zona").hidden = true;
             var qrZonaSinEmp = document.getElementById("qr-zona");
@@ -1601,6 +1615,12 @@
           var mostrarPin = !puedeFichar || cambiandoPin;
           document.getElementById("fichar-pin").hidden = !mostrarPin;
           document.getElementById("fichar-zona").hidden = !puedeFichar || cambiandoPin;
+          // Dentro del perfil ya no se pregunta quién eres: una vez que el empleado
+          // ha entrado con su nombre y su PIN, la pregunta «¿Quién eres?» y su
+          // desplegable desaparecen y la pantalla queda limpia, como pasa con el QR.
+          // Solo se ven antes de entrar, cuando aún no ha fichado con su usuario.
+          var quienBloque = document.getElementById("quien-bloque");
+          if (quienBloque) quienBloque.hidden = puedeFichar;
           // QR fuera de la pantalla de dentro: una vez que el empleado ha entrado
           // con su nombre y su PIN, ya no tiene que escanear nada y el QR no se ve.
           // Solo se ve antes de entrar, cuando aún no ha fichado con su usuario.
@@ -3047,6 +3067,21 @@
           pinPasoCambiar = "actual";
           document.getElementById("fichar-pin-error").className = "pin-error";
           pintar();
+          // Al elegir el empleado, la pantalla baja sola hasta donde pide el PIN:
+          // sin esto se queda quieta arriba y no se ve dónde hay que ponerlo.
+          if (empleadoActual) {
+            var reducirMov = false;
+            try { reducirMov = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (eMov) {}
+            var comportamiento = reducirMov ? "auto" : "smooth";
+            setTimeout(function () {
+              try {
+                var pinEl = document.getElementById("fichar-pin");
+                var zonaEl = document.getElementById("fichar-zona");
+                var destino = (pinEl && !pinEl.hidden) ? pinEl : ((zonaEl && !zonaEl.hidden) ? zonaEl : pinEl);
+                if (destino) destino.scrollIntoView({ behavior: comportamiento, block: "start" });
+              } catch (eScroll) {}
+            }, 80);
+          }
         });
 
         /* ---------- Botones de fichaje ---------- */
@@ -3319,7 +3354,36 @@
            con su móvil abre la app ya dentro de su empresa. Si en este aparato aún no se
            conoce ninguna empresa, se dice en palabras claras qué hay que hacer. */
         var qrTextoPintado = null;
+        /* ¿Se está entrando desde un teléfono móvil? En el propio móvil no tiene
+           sentido enseñar el QR del local (no te lo puedes escanear a ti mismo);
+           en la tablet o el PC del local sí, para que lo escaneen los trabajadores. */
+        function esTelefonoMovil() {
+          try {
+            var ua = navigator.userAgent || "";
+            if (navigator.userAgentData && navigator.userAgentData.mobile === true) return true;
+            if (/iPhone|iPod/i.test(ua)) return true;
+            if (/Android/i.test(ua) && /Mobile/i.test(ua)) return true;
+            if (/Windows Phone|IEMobile/i.test(ua)) return true;
+            // Respaldo genérico: pantalla táctil pequeña de teléfono (el lado corto
+            // de una tablet es bastante más ancho y no entra aquí).
+            if (navigator.maxTouchPoints > 0 && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
+              var ladoCorto = Math.min(window.innerWidth || 9999, window.innerHeight || 9999);
+              if (ladoCorto <= 480) return true;
+            }
+          } catch (eTel) {}
+          return false;
+        }
+        function aplicarQrSegunAparato() {
+          var esMovil = esTelefonoMovil();
+          var graf = document.getElementById("qr-grafico");
+          if (graf) graf.hidden = esMovil;
+          var nota = document.getElementById("qr-movil-nota");
+          if (nota) nota.hidden = !esMovil;
+          try { document.body.setAttribute("data-aparato", esMovil ? "movil" : "grande"); } catch (eAp) {}
+        }
+        window.addEventListener("resize", function () { aplicarQrSegunAparato(); });
         function pintarQR() {
+          aplicarQrSegunAparato();
           var enlace = enlaceEmpresa();
           var claveQr = enlace || "(sin-empresa)";
           if (claveQr === qrTextoPintado) return;
