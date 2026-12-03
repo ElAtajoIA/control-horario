@@ -1390,8 +1390,10 @@
         <div class="cuerpo-plegable" id="cuerpo-google" hidden>
         <div class="tarjeta" style="margin-top:0;">
           <div id="google-conectado" hidden>
-            <p class="reg-info">Conectado como <strong id="google-email"></strong></p>
+            <p class="reg-info">Cuenta del jefe en este aparato: <strong id="google-email"></strong></p>
+            <p class="pin-ayuda" id="google-sesion-aviso" style="margin-bottom:14px;" hidden>Ahora mismo no hay sesión de Google abierta, así que Drive no se está actualizando. No hace falta para entrar como administrador: eso va con tu PIN. Si quieres seguir guardando en Drive, pulsa «Reconectar con Google».</p>
             <div class="acciones">
+              <button type="button" class="fichar entrar" id="btn-google-reconectar" hidden>Reconectar con Google<small>Solo para seguir guardando en Google Drive</small></button>
               <button type="button" class="fichar entrar" id="btn-google-guardar">Guardar ahora en Drive<small>Guarda la hoja de registros y la copia de seguridad ahora mismo</small></button>
             </div>
             <button type="button" class="btn-borrar-emp" id="btn-google-salir" style="margin:14px 0 0;">Desconectar</button>
@@ -3850,11 +3852,15 @@
         /* ---------- Puerta de Google de la rueda dentada ----------
            La primera vez (jefe aún no conectado con Google en este aparato) la rueda
            dentada pide entrar con Google y solo después pasa al PIN. Una vez registrado,
-           el correo queda guardado en este aparato y la rueda va directa al PIN: la
-           sesión de Google se renueva en silencio al cargar la página y al pulsar la
-           rueda. Solo si la sesión ha caducado y la renovación silenciosa falla se
-           vuelve a pedir Google, explicando por qué. Al pulsar «Desconectar» en la
-           sección Google Drive el jefe queda desregistrado y la rueda vuelve a pedirlo. */
+           el correo queda guardado en este aparato y la rueda va SIEMPRE directa al PIN
+           (o a Administración si ya puso el PIN en esta visita), sin volver a pedir
+           Google: entrar como administrador es cosa del PIN, no de Google. La sesión
+           de Google solo sirve para guardar en Drive y para la nube, y se renueva en
+           silencio y en segundo plano al cargar la página y al pulsar la rueda; si esa
+           renovación tarda o falla, NO bloquea la entrada ni vuelve a pedir Google —
+           la sincronización se reintentará sola con los fichajes y al recargar. Solo
+           al pulsar «Desconectar» en la sección Google Drive el jefe queda
+           desregistrado en este aparato y la rueda vuelve a pedir Google, una vez. */
         function googleRegistrado() {
           return !!(ajustes.google && ajustes.google.email);
         }
@@ -3878,26 +3884,26 @@
             })();
           });
         }
+        // Renovación de Google en segundo plano: sirve para Drive y la nube, nunca
+        // para decidir si el jefe puede entrar. Se lanza y se olvida: si consigue el
+        // token, guarda en Drive; si no, no pasa nada en pantalla y se reintentará
+        // con el siguiente fichaje o en la próxima carga.
+        function renovarGoogleEnSegundoPlano() {
+          if (window.location.protocol === "file:") return;
+          if (googleToken && Date.now() < googleTokenExpira - 60000) return;
+          esperarGISGoogle().then(function (listo) {
+            if (!listo) return;
+            return asegurarTokenGoogle(true).then(function () { return trasEntrarGoogle(); });
+          }).catch(function () {});
+        }
         function intentarEntrarAdmin() {
           if (window.location.protocol === "file:") { mostrarVista("admin"); return; }
-          if (googleToken && Date.now() < googleTokenExpira - 60000) { mostrarVista("admin"); return; }
           if (!googleRegistrado()) { desbloqueado = false; mostrarPuertaGoogle(""); return; }
-          // Ya registrado, pero sin sesión viva en esta visita: renovar en silencio.
-          esperarGISGoogle().then(function (listo) {
-            if (!listo) {
-              desbloqueado = false;
-              mostrarPuertaGoogle("No se ha podido renovar tu sesión de Google. Entra otra vez con tu cuenta para continuar.");
-              return;
-            }
-            asegurarTokenGoogle(true).then(function () {
-              return trasEntrarGoogle();
-            }).then(function () {
-              mostrarVista("admin");
-            }).catch(function () {
-              desbloqueado = false;
-              mostrarPuertaGoogle("Tu sesión de Google ha caducado y no se ha podido renovar sola. Entra otra vez con tu cuenta de Google para seguir: solo te lo pedirá esta vez.");
-            });
-          });
+          // Ya registrado en este aparato: directo al PIN (mostrarVista enseña el PIN
+          // si aún no lo ha puesto en esta visita, o Administración si ya entró).
+          // Google no vuelve a pedirse para entrar: solo se renueva por detrás.
+          mostrarVista("admin");
+          renovarGoogleEnSegundoPlano();
         }
         document.getElementById("btn-google-puerta").addEventListener("click", function () {
           var errEl = document.getElementById("google-puerta-error");
@@ -4328,9 +4334,18 @@
           var bloqueConectado = document.getElementById("google-conectado");
           if (!bloqueConectado) return;
           var esArchivo = window.location.protocol === "file:";
-          var conectado = !!googleToken && !esArchivo;
-          bloqueConectado.hidden = !conectado;
-          if (conectado) document.getElementById("google-email").textContent = ajustes.google.email || "";
+          var sesionViva = !!googleToken && !esArchivo;
+          // El bloque se enseña siempre que el jefe ya se registró una vez en este
+          // aparato, haya o no sesión viva de Google ahora mismo: entrar como
+          // administrador va con el PIN y no depende de Google. Sin sesión viva se
+          // ofrece «Reconectar con Google», que es solo para guardar en Drive.
+          var registrado = !!(ajustes.google && ajustes.google.email) && !esArchivo;
+          bloqueConectado.hidden = !(sesionViva || registrado);
+          if (sesionViva || registrado) document.getElementById("google-email").textContent = ajustes.google.email || "";
+          var btnReconectar = document.getElementById("btn-google-reconectar");
+          if (btnReconectar) btnReconectar.hidden = sesionViva || !registrado;
+          var avisoSesion = document.getElementById("google-sesion-aviso");
+          if (avisoSesion) avisoSesion.hidden = sesionViva || !registrado;
           var textoOk = googleOkTexto;
           if (!textoOk && ajustes.google.ultimoGuardado) {
             var f = new Date(ajustes.google.ultimoGuardado);
@@ -4600,7 +4615,7 @@
               googleGuardando = false;
               googleOkTexto = "";
               googleErrorTexto = (e && e.message === "sesion-caducada")
-                ? "La sesión de Google ha caducado. Sal de Administración y pulsa la rueda dentada para entrar con Google otra vez y seguir guardando en Drive. Los datos siguen guardados en este aparato."
+                ? "La sesión de Google ha caducado. Pulsa «Reconectar con Google» en la sección Google Drive de Administración para seguir guardando en Drive. Los datos siguen guardados en este aparato."
                 : "No se ha podido guardar en Google Drive. Los datos siguen guardados en este aparato; inténtalo otra vez con «Guardar ahora en Drive».";
               pintarGoogle();
               return false;
@@ -4643,6 +4658,21 @@
           }, 500);
         }
 
+        // Reconectar con Google es solo para Drive: se pide desde dentro de
+        // Administración, cuando el jefe quiere, y nunca para poder entrar.
+        document.getElementById("btn-google-reconectar").addEventListener("click", function () {
+          googleErrorTexto = "";
+          googleOkTexto = "";
+          pintarGoogle();
+          asegurarTokenGoogle(false).then(function () {
+            return trasEntrarGoogle();
+          }).then(function () {
+            pintarGoogle();
+          }).catch(function (e) {
+            googleErrorTexto = mensajeErrorEntradaGoogle(e);
+            pintarGoogle();
+          });
+        });
         document.getElementById("btn-google-guardar").addEventListener("click", function () {
           googleErrorTexto = "";
           asegurarTokenGoogle(true).then(function () {
@@ -4650,7 +4680,7 @@
           }).catch(function () {
             googleToken = null;
             googleTokenExpira = 0;
-            googleErrorTexto = "La sesión de Google ha caducado. Sal de Administración y pulsa la rueda dentada para entrar con Google otra vez.";
+            googleErrorTexto = "La sesión de Google ha caducado. Pulsa «Reconectar con Google» aquí arriba para seguir guardando en Drive. Entrar como administrador no lo necesita: va con tu PIN.";
             pintarGoogle();
           });
         });
