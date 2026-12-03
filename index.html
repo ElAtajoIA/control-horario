@@ -1661,7 +1661,7 @@
           <div class="modo-lista" id="cierre-lista">
             <button type="button" class="modo-opcion cierre-opcion" data-cierre-val="si" aria-pressed="false">
               <span class="modo-nombre">Cierre automático activado</span>
-              <span class="modo-desc">Al cumplirse las horas que tocan cada día, la jornada se cierra sola desde el mismo aparato que dio la entrada, y queda marcada como «Salida automática».</span>
+              <span class="modo-desc">Al cumplirse las horas que tocan cada día, la jornada se cierra sola desde cualquier aparato de la empresa que la vea cumplida —el que dio la entrada, el del propio empleado o el del jefe— y queda marcada como «Salida automática».</span>
               <span class="modo-estado">Pulsa para usarlo</span>
             </button>
             <button type="button" class="modo-opcion cierre-opcion" data-cierre-val="no" aria-pressed="true">
@@ -1671,6 +1671,7 @@
             </button>
           </div>
           <p class="form-ok" id="cierre-ok" role="status"></p>
+          <p class="pin-ayuda" id="cierre-nube-estado" style="margin-top:8px;"></p>
           <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Hoy: horas, cierres automáticos y horas extra</h3>
           <div id="cierre-admin-lista"></div>
         </div>
@@ -1760,7 +1761,7 @@
           try { localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(ajustes)); return true; } catch (e) { return false; }
         }
         /* ---------- Identidad de este aparato ----------
-           El cierre automático de jornada lo tiene que hacer el MISMO aparato que
+           Una de las vías del cierre automático de jornada es el aparato que
            registró la entrada ese día, como si el empleado hubiera pulsado «Salir»
            en ese aparato. La IP no sirve para eso: en un móvil cambia sola al pasar
            de wifi a datos. Lo que identifica al aparato es esta marca, que la app
@@ -1768,7 +1769,8 @@
            queda sellada con la marca del aparato que la hizo. La marca dice qué
            aparato hizo la entrada; quién puede cerrarla automáticamente lo
            decide revisarCierresAutomaticos (ese aparato, el del propio
-           empleado o el del jefe, nunca el de otro empleado). */
+           empleado, el del jefe, cualquier aparato con la empresa activa en
+           la nube y, en días ya pasados, cualquiera que la vea abierta). */
         var CLAVE_DISPOSITIVO = "control-horario-dispositivo-v1";
         var dispositivoId = "";
         try { dispositivoId = localStorage.getItem(CLAVE_DISPOSITIVO) || ""; } catch (eDisp) {}
@@ -1962,6 +1964,20 @@
         // visibles para el jefe en Administración.
         if (!ajustes.cierreAuto || typeof ajustes.cierreAuto !== "object") ajustes.cierreAuto = {};
         if (typeof ajustes.cierreAuto.activo !== "boolean") ajustes.cierreAuto.activo = false;
+        // Ajustes de empresa (cierre automático y medios días) cambiados en
+        // este aparato y aún no confirmados por la nube de la empresa. Hasta
+        // ahora el envío era «disparar y olvidar»: si el jefe activaba el
+        // cierre entrando solo con el PIN (sin sesión de jefe en la nube en
+        // ese aparato), el cambio nunca salía de su aparato, la pantalla
+        // decía «activado en toda la empresa» y el teléfono del empleado
+        // seguía con la opción apagada: su jornada no se cerraba nunca
+        // (e1, 3-12-2026: 10:41:52 trabajadas a las 22:37 con el cierre
+        // «activado», sin cerrar a las 19:55). Ahora el cambio queda marcado
+        // como pendiente y se reenvía solo hasta que la nube lo confirma.
+        // Las activaciones hechas con la versión anterior se dan por no
+        // confirmadas: si el cierre está activo en este aparato, se marca
+        // pendiente para que se envíe en cuanto haya sesión de jefe.
+        if (typeof ajustes.ajustesEmpresaPendientes !== "boolean") ajustes.ajustesEmpresaPendientes = ajustes.cierreAuto.activo === true;
         var cierreRecienGuardado = false;
         // Calendario de turnos: las horas de mañana, tarde y mañana y tarde se
         // definen UNA vez para toda la empresa (ajustes.turnos) y valen para
@@ -2533,7 +2549,13 @@
           var total = 0, inicio = null, ahora = (typeof hastaMs === "number" ? hastaMs : Date.now());
           for (var i = 0; i < eventos.length; i++) {
             var e = eventos[i];
-            if (e.tipo === "entrada" || e.tipo === "volver") inicio = e.t;
+            // Una segunda «entrada» sin salida entre medias no reinicia el
+            // tramo: manda la primera, como en tramosDeEventos y en
+            // instanteCierreAuto. Antes cada entrada pisaba el inicio y el
+            // tiempo anterior se perdía de la cuenta: con una entrada
+            // repetida, lo trabajado salía de menos y el cierre automático
+            // no llegaba nunca a ver las horas cumplidas.
+            if (e.tipo === "entrada" || e.tipo === "volver") { if (inicio === null) inicio = e.t; }
             else if ((e.tipo === "pausa" || e.tipo === "salida" || e.tipo === "salida_auto") && inicio !== null) { total += e.t - inicio; inicio = null; }
           }
           if (inicio !== null) total += ahora - inicio;
@@ -2765,8 +2787,11 @@
           var clave = hoyClave();
           if (!datos[id][clave]) datos[id][clave] = [];
           var ahora = Date.now();
-          // Cada fichaje queda sellado con la marca de este aparato: así el cierre
-          // automático de ese día solo lo puede hacer el aparato que dio la entrada.
+          // Cada fichaje queda sellado con la marca de este aparato: es una de
+          // las vías que autorizan el cierre automático de ese día (ver
+          // revisarCierresAutomaticos: también el propio empleado, el jefe,
+          // cualquier aparato con la empresa en la nube y, en días pasados,
+          // cualquier aparato que la vea abierta).
           datos[id][clave].push({ tipo: tipo, t: ahora, aparato: dispositivoId });
           guardarFichajes();
           // Con nube: el registro del día va a Firestore (o a la cola si no hay internet),
@@ -2841,19 +2866,23 @@
               if (esVacacionesCompleto(emp.id, claveFecha)) return;
               // Quién puede cerrar la jornada: el aparato que registró la
               // entrada, el propio empleado en su aparato (su jornada es
-              // suya: entra con su PIN en el aparato que entre) o el aparato
-              // del jefe con la opción activada. Antes solo podía cerrarla
-              // el aparato de la entrada, y una entrada hecha desde un
-              // navegador de pruebas —o desde un aparato que ya no se usa—
-              // quedaba sin ningún aparato capaz de cerrarla: la jornada
-              // seguía contando para siempre con la opción encendida y todo
-              // (e1, entrada de las 11:55 desde el navegador en la nube,
-              // seguía abierta a las 22:27). Un aparato de empleado nunca
-              // cierra la jornada de otro empleado: para eso hace falta que
-              // sea su propia jornada (emp.id === empleadoActual) o el jefe.
+              // suya: entra con su PIN en el aparato que entre), el aparato
+              // del jefe, cualquier aparato con la empresa activa en la
+              // nube (el registro le ha llegado por la nube de la empresa:
+              // es un aparato de la empresa, como promete el texto de la
+              // opción: «el primer aparato de la empresa que vea las horas
+              // cumplidas») y, para los días ya pasados, cualquier aparato
+              // que vea la jornada abierta: un día terminado no se queda
+              // sin cerrar porque el único aparato autorizado no aparezca.
+              // Antes el filtro era más estrecho y una entrada hecha desde
+              // un navegador de pruebas —o desde un aparato que ya no se
+              // usa— podía quedar sin ningún aparato capaz de cerrarla: la
+              // jornada seguía contando para siempre con la opción
+              // encendida y todo (e1, entrada de las 11:55 desde el
+              // navegador en la nube, seguía abierta a las 22:37).
               var entradaEv = null;
               for (var i = 0; i < eventos.length; i++) { if (eventos[i].tipo === "entrada") { entradaEv = eventos[i]; break; } }
-              if (entradaEv && entradaEv.aparato && entradaEv.aparato !== dispositivoId && !modoJefeNube && emp.id !== empleadoActual) return;
+              if (entradaEv && entradaEv.aparato && entradaEv.aparato !== dispositivoId && !modoJefeNube && emp.id !== empleadoActual && !empresaActual && claveFecha >= hoyClave()) return;
               var objetivoMs = objetivoMinutosFecha(emp, claveFecha) * 60000;
               if (trabajadoMs(eventos) < objetivoMs) return;
               var cierreT = instanteCierreAuto(eventos, objetivoMs);
@@ -2885,10 +2914,22 @@
           }
           var okEl = document.getElementById("cierre-ok");
           if (okEl) {
-            okEl.textContent = cierreRecienGuardado
-              ? (ajustes.cierreAuto.activo ? "✔ Guardado: el cierre automático está activado en toda la empresa. Las jornadas que ya hayan cumplido sus horas se cierran ahora mismo, con la hora exacta en que las cumplieron." : "✔ Guardado: el cierre automático está desactivado")
-              : "";
+            var pendNube = ajustes.ajustesEmpresaPendientes === true;
+            okEl.textContent = !cierreRecienGuardado ? ""
+              : ajustes.cierreAuto.activo
+                ? (pendNube
+                    ? "✔ Guardado en este aparato: el cierre automático está activado aquí y las jornadas de este aparato que ya hayan cumplido sus horas se cierran ahora mismo, con su hora exacta. Pero aún no ha llegado a la nube de la empresa: se enviará solo en cuanto este aparato entre como jefe (con Google), y hasta entonces los demás aparatos siguen sin la opción."
+                    : "✔ Guardado: el cierre automático está activado en toda la empresa. Las jornadas que ya hayan cumplido sus horas se cierran ahora mismo, con la hora exacta en que las cumplieron.")
+                : (pendNube
+                    ? "✔ Guardado en este aparato: el cierre automático está desactivado aquí. El cambio se enviará a la nube de la empresa en cuanto este aparato entre como jefe (con Google)."
+                    : "✔ Guardado: el cierre automático está desactivado");
             okEl.className = "form-ok" + (cierreRecienGuardado ? " visible" : "");
+          }
+          var nubeEl = document.getElementById("cierre-nube-estado");
+          if (nubeEl) {
+            nubeEl.textContent = ajustes.ajustesEmpresaPendientes === true
+              ? "Pendiente de enviar a la empresa: los ajustes de empresa cambiados en este aparato (cierre automático y medios días) todavía no están en la nube, así que en los demás aparatos aún no valen. Se reenvían solos cada poco y en cuanto este aparato entre como jefe; no tienes que hacer nada más."
+              : (empresaActual && modoJefeNube ? "En la nube de la empresa: estos ajustes valen ya en todos los aparatos de la empresa." : "");
           }
           var lista = document.getElementById("cierre-admin-lista");
           if (!lista) return;
@@ -5733,8 +5774,9 @@
           (function (btn) {
             btn.addEventListener("click", function () {
               ajustes.cierreAuto.activo = btn.getAttribute("data-cierre-val") === "si";
+              marcarAjustesEmpresaPendientes();
               guardarAjustes();
-              nubeGuardarAjustesEmpresa();
+              nubeGuardarAjustesEmpresa().then(function () { pintarCierreAdmin(); });
               cierreRecienGuardado = true;
               pintarCierreAdmin();
               // Al activarlo, pintar() revisa al momento las jornadas abiertas de
@@ -5815,8 +5857,9 @@
           (function (btn) {
             btn.addEventListener("click", function () {
               ajustes.vacaciones.mediosDias = btn.getAttribute("data-medios-val") === "si";
+              marcarAjustesEmpresaPendientes();
               guardarAjustes();
-              nubeGuardarAjustesEmpresa();
+              nubeGuardarAjustesEmpresa().then(function () { pintarCierreAdmin(); });
               mediosRecienGuardado = true;
               pintarSolicitudesAdmin();
             });
@@ -5847,7 +5890,19 @@
             pintarTramosHoy(emp);
           }
         }, 1000);
-        setInterval(function () { pintar(); vaciarColaSolicitudes(); }, 30000);
+        setInterval(function () {
+          pintar();
+          vaciarColaSolicitudes();
+          // Reintento de los ajustes de empresa pendientes de enviar a la
+          // nube: si el jefe activó el cierre sin sesión de jefe en este
+          // aparato, el cambio sale en cuanto la sesión exista, sin que
+          // nadie tenga que volver a tocar la opción.
+          if (ajustes.ajustesEmpresaPendientes === true) nubeGuardarAjustesEmpresa().then(function (ok) { if (ok) pintarCierreAdmin(); });
+          // Y si este aparato conoce su empresa pero perdió la sesión, se
+          // vuelve a pedir la entrada anónima: sin ella no le llegan ni
+          // los ajustes de empresa ni los fichajes de la nube.
+          if (!fbUsuario && empresaRecordada) intentarSesionAnonimaEmpresa();
+        }, 30000);
         // Al volver a la app (estaba apagada, cerrada o en segundo plano), se
         // revisa el cierre automático: si las horas se cumplieron mientras
         // tanto, la jornada se cierra ahora, con la hora exacta en que se
@@ -5856,6 +5911,7 @@
           if (!document.hidden && revisarCierresAutomaticos()) pintar();
         });
         window.addEventListener("focus", function () {
+          if (ajustes.ajustesEmpresaPendientes === true) nubeGuardarAjustesEmpresa();
           if (revisarCierresAutomaticos()) pintar();
         });
         /* ================= Nube en vivo (Firebase) =================
@@ -6169,19 +6225,52 @@
            aunque la opción estuviera encendida en Administración. Ahora el
            jefe los escribe en el documento de la empresa en Firestore y
            todos los aparatos de la empresa los reciben en vivo y los
-           aplican a sus ajustes locales. */
+           aplican a sus ajustes locales. El envío lleva confirmación y
+           cola persistente (ajustes.ajustesEmpresaPendientes), como las
+           solicitudes de vacaciones: sin sesión de jefe en este aparato la
+           escritura no salía y la activación se quedaba solo en el aparato
+           del jefe, con la pantalla diciendo que ya valía en todas partes;
+           el aparato del empleado nunca se enteraba y su jornada no se
+           cerraba (e1, 3-12-2026). */
+        function marcarAjustesEmpresaPendientes() {
+          if (ajustes.ajustesEmpresaPendientes !== true) { ajustes.ajustesEmpresaPendientes = true; guardarAjustes(); }
+        }
+        function desmarcarAjustesEmpresaPendientes() {
+          if (ajustes.ajustesEmpresaPendientes !== false) { ajustes.ajustesEmpresaPendientes = false; guardarAjustes(); }
+        }
+        // Devuelve una promesa que se resuelve true solo si la nube de la
+        // empresa ha confirmado la escritura. Si no se puede escribir (este
+        // aparato no tiene sesión de jefe en la nube, no hay conexión o
+        // Firestore rechaza), el cambio queda marcado como pendiente y se
+        // reintenta solo: al entrar el jefe, cada 30 segundos y al volver
+        // a la app. Antes la función volvía en silencio y el cambio se
+        // perdía sin dejar rastro.
         function nubeGuardarAjustesEmpresa() {
-          if (!fbDb || !modoJefeNube || !empresaActual) return;
-          refEmpresa(empresaActual).set({
+          if (!fbDb || !modoJefeNube || !empresaActual) { marcarAjustesEmpresaPendientes(); return Promise.resolve(false); }
+          var huella = (ajustes.cierreAuto.activo === true ? "1" : "0") + "/" + (ajustes.vacaciones.mediosDias === true ? "1" : "0");
+          return refEmpresa(empresaActual).set({
             nombre: ajustes.empresa.nombre || "",
             cierreAutoActivo: ajustes.cierreAuto.activo === true,
             mediosDias: ajustes.vacaciones.mediosDias === true
-          }, { merge: true }).catch(function () {});
+          }, { merge: true }).then(function () {
+            // Solo se da por enviado si lo que hay ahora en este aparato es
+            // lo que se acaba de escribir: si el jefe ha vuelto a cambiar la
+            // opción mientras tanto, sigue pendiente el cambio nuevo.
+            var huellaAhora = (ajustes.cierreAuto.activo === true ? "1" : "0") + "/" + (ajustes.vacaciones.mediosDias === true ? "1" : "0");
+            if (huellaAhora === huella) desmarcarAjustesEmpresaPendientes();
+            return true;
+          }).catch(function () { marcarAjustesEmpresaPendientes(); return false; });
         }
         // Aplica a los ajustes de este aparato lo que llega de la nube.
         // Devuelve true si algo ha cambiado.
         function aplicarAjustesEmpresaNube(d) {
           if (!d) return false;
+          // Si este aparato tiene un cambio de ajustes de empresa aún sin
+          // confirmar por la nube, manda lo de este aparato: aplicar la
+          // copia vieja de la nube pisaría el cambio (p. ej. apagaría el
+          // cierre que el jefe acaba de activar entrando solo con el PIN)
+          // antes de que llegue a enviarse.
+          if (ajustes.ajustesEmpresaPendientes === true) return false;
           var cambio = false;
           if (typeof d.cierreAutoActivo === "boolean" && d.cierreAutoActivo !== (ajustes.cierreAuto.activo === true)) { ajustes.cierreAuto.activo = d.cierreAutoActivo; cambio = true; }
           if (typeof d.mediosDias === "boolean" && d.mediosDias !== (ajustes.vacaciones.mediosDias === true)) { ajustes.vacaciones.mediosDias = d.mediosDias; cambio = true; }
@@ -6314,7 +6403,12 @@
             // nube, o en un aparato sin sesión), manda lo de este aparato,
             // que es el del jefe; si los tiene, se aplican como en cualquier
             // aparato de la empresa.
-            if (typeof d.cierreAutoActivo === "boolean" || typeof d.mediosDias === "boolean") {
+            if (ajustes.ajustesEmpresaPendientes === true) {
+              // Este aparato (el del jefe) cambió los ajustes sin poder
+              // enviarlos: se envía lo de aquí en vez de aplicar la copia
+              // vieja de la nube, que apagaría el cambio sin avisar.
+              nubeGuardarAjustesEmpresa().then(function (ok) { if (ok) pintarCierreAdmin(); });
+            } else if (typeof d.cierreAutoActivo === "boolean" || typeof d.mediosDias === "boolean") {
               if (aplicarAjustesEmpresaNube(d)) cambio = true;
             } else {
               nubeGuardarAjustesEmpresa();
@@ -6420,9 +6514,13 @@
           });
         }
         function activarJefeNube(user) {
-          if (empresaActual === user.uid && modoJefeNube) { vaciarColaNube(); vaciarColaSolicitudes(); return; }
+          if (empresaActual === user.uid && modoJefeNube) { vaciarColaNube(); vaciarColaSolicitudes(); if (ajustes.ajustesEmpresaPendientes === true) nubeGuardarAjustesEmpresa(); return; }
           empresaActual = user.uid;
           modoJefeNube = true;
+          // Al entrar el jefe se envía lo que hubiera quedado pendiente: un
+          // cambio de ajustes de empresa hecho sin sesión (solo con el PIN)
+          // sale ahora hacia la nube de la empresa.
+          if (ajustes.ajustesEmpresaPendientes === true) nubeGuardarAjustesEmpresa().then(function (ok) { if (ok) pintarCierreAdmin(); });
           qrTextoPintado = null;
           pintarQR();
           avisarJefeNube();
