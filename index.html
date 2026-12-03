@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;700;800&family=Barlow+Condensed:wght@600;700&family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@500;700&family=Manrope:wght@300;600;800&family=Orbitron:wght@700;800&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.cdnfonts.com/css/dseg" rel="stylesheet" />
     <title>Control horario</title>
     <style>
       :root {
@@ -309,12 +310,38 @@
         padding: 26px 0;
         display: flex; flex-direction: column; gap: 6px;
       }
-      .cuenta-atras .ca-etiqueta { font-size: 17px; color: var(--ink-soft); }
-      .ca-grande {
-        font-size: clamp(44px, 10.5vw, 72px); font-weight: 300; line-height: 1.08;
-        letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ink);
+      .cuenta-atras .ca-etiqueta, .trabajado-seguido .ca-etiqueta {
+        font-size: 26px; font-weight: 800; line-height: 1.15; color: var(--ink); letter-spacing: -0.01em;
       }
-      .ca-grande.activa { color: var(--accent); }
+      /* Reloj de lo trabajado hoy: va seguido, justo debajo de la cuenta atrás */
+      .trabajado-seguido {
+        border-bottom: 1px solid var(--line);
+        padding: 26px 0;
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      .cuenta-atras { gap: 10px; }
+      /* Reloj digital de siete segmentos, tipo cuenta atrás de bomba:
+         panel oscuro, dígitos DSEG7 en rojo luminoso y segmentos apagados al fondo */
+      .ca-grande, .digital-bomba {
+        display: block; position: relative; overflow: hidden;
+        font-family: "DSEG7 Classic", "DSEG7Classic", "Orbitron", "IBM Plex Mono", monospace;
+        font-size: clamp(34px, 10vw, 60px); font-weight: 700; line-height: 1;
+        letter-spacing: 0.04em; font-variant-numeric: tabular-nums;
+        text-align: center; white-space: nowrap;
+        background: linear-gradient(180deg, #1C1C1F 0%, #050506 55%, #101012 100%);
+        color: #FF3B24;
+        text-shadow: 0 0 6px rgba(255,59,36,.85), 0 0 20px rgba(255,59,36,.45), 0 0 42px rgba(255,59,36,.22);
+        border: 4px solid #111111;
+        box-shadow: inset 0 0 0 2px #2E2E33, inset 0 10px 26px rgba(0,0,0,.95), inset 0 -8px 18px rgba(0,0,0,.85), 0 3px 10px rgba(0,0,0,.28);
+        padding: 24px 10px 20px;
+      }
+      .digital-bomba::before {
+        content: "88:88:88"; position: absolute; inset: 0;
+        display: flex; align-items: center; justify-content: center;
+        font: inherit; letter-spacing: inherit;
+        color: rgba(255,80,60,.13); text-shadow: none; pointer-events: none;
+      }
+      .ca-grande.activa { color: #FF3B24; }
       .ca-detalle { font-size: 19px; color: var(--ink-soft); }
 
       /* Portada con la empresa: logo y nombre, solo si están puestos */
@@ -501,6 +528,7 @@
       body[data-skin="5"] .btn-borrar-emp.armado, body[data-skin="5"] .btn-reset-pin.armado, body[data-skin="5"] .reiniciar.armado { background: #1A1A1A; color: #FAF6EF; }
       body[data-skin="5"] .campo input, body[data-skin="5"] .horario-dia select, body[data-skin="5"] .horario-dia input[type="time"] { border: 2px solid #1A1A1A; background: transparent; }
       body[data-skin="5"] .cuenta-atras { border-bottom: 2px dashed #1A1A1A; }
+      body[data-skin="5"] .trabajado-seguido { border-bottom: 2px dashed #1A1A1A; }
       body[data-skin="5"] .ca-grande.activa { color: #B91C1C; }
       body[data-skin="5"] .sello-mini.dentro { color: #B91C1C; }
 
@@ -633,6 +661,20 @@
         .skin-opcion { flex-direction: column; align-items: stretch; }
         .mini-phone { margin: 0 auto; }
       }
+      /* Los dos relojes digitales mandan sobre cualquier skin: siempre siete segmentos tipo bomba */
+      body[data-skin="1"] .digital-bomba, body[data-skin="2"] .digital-bomba,
+      body[data-skin="5"] .digital-bomba, body[data-skin="6"] .digital-bomba,
+      body[data-skin="7"] .digital-bomba, body .digital-bomba {
+        font-family: "DSEG7 Classic", "DSEG7Classic", "Orbitron", "IBM Plex Mono", monospace;
+        font-size: clamp(34px, 10vw, 60px); font-weight: 700;
+        background: linear-gradient(180deg, #1C1C1F 0%, #050506 55%, #101012 100%);
+        color: #FF3B24; border: 4px solid #111111; border-radius: 0;
+        text-shadow: 0 0 6px rgba(255,59,36,.85), 0 0 20px rgba(255,59,36,.45), 0 0 42px rgba(255,59,36,.22);
+        box-shadow: inset 0 0 0 2px #2E2E33, inset 0 10px 26px rgba(0,0,0,.95), inset 0 -8px 18px rgba(0,0,0,.85), 0 3px 10px rgba(0,0,0,.28);
+      }
+      body[data-skin="1"] .digital-bomba.activa, body[data-skin="2"] .digital-bomba.activa,
+      body[data-skin="5"] .digital-bomba.activa, body[data-skin="7"] .digital-bomba.activa,
+      body .digital-bomba.activa { color: #FF3B24; }
     </style>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
@@ -669,7 +711,7 @@
           <p class="vacio" id="sin-empleados" hidden>Aún no hay empleados, añádelos en Administración.</p>
         </div>
 
-        <div class="qr-zona">
+        <div class="qr-zona" id="qr-zona">
           <div class="qr-panel" id="qr-panel">
             <div id="qr-local"></div>
             <p class="qr-caption">QR del local</p>
@@ -722,9 +764,14 @@
         </div>
 
         <div class="cuenta-atras" aria-live="polite">
-          <span class="ca-etiqueta" id="ca-etiqueta">Cuenta atrás de la jornada</span>
-          <span class="ca-grande" id="ca-grande">—</span>
+          <span class="ca-etiqueta" id="ca-etiqueta">Te quedan</span>
+          <span class="ca-grande digital-bomba" id="ca-grande">08:00:00</span>
           <span class="ca-detalle" id="ca-detalle"></span>
+        </div>
+
+        <div class="trabajado-seguido" aria-live="polite">
+          <span class="ca-etiqueta">Hoy llevas trabajado</span>
+          <span class="ca-grande digital-bomba" id="total-hoy">00:00:00</span>
         </div>
 
         <h2 class="paso">3. Pulsa el botón que toca</h2>
@@ -741,7 +788,6 @@
 
         <div class="tarjeta">
           <h3>Tu día de hoy</h3>
-          <p class="total-hoy">Horas trabajadas hoy: <strong id="total-hoy">0 h 00 min</strong></p>
           <ul class="timeline" id="timeline"></ul>
           <p class="vacio" id="timeline-vacio">Todavía no has fichado hoy. Pulsa «Entrar» cuando empieces.</p>
         </div>
@@ -1209,6 +1255,16 @@
           var resto = min % 60;
           return h + " h " + (resto < 10 ? "0" : "") + resto + " min";
         }
+        // Formato de reloj digital HH:MM:SS para los dos relojes de siete segmentos.
+        function duracionDigital(ms) {
+          if (!(ms > 0)) ms = 0;
+          var totalSeg = Math.floor(ms / 1000);
+          var h = Math.floor(totalSeg / 3600);
+          var m = Math.floor((totalSeg % 3600) / 60);
+          var s = totalSeg % 60;
+          function dos(n) { return (n < 10 ? "0" : "") + n; }
+          return dos(h) + ":" + dos(m) + ":" + dos(s);
+        }
         /* ---------- Contrato y horario por empleado ----------
            horasContrato: horas al día según su contrato (8 por defecto).
            horario: opcional, por día de la semana (clave = getDay(): 0 domingo … 6 sábado).
@@ -1320,15 +1376,21 @@
           if (!emp) {
             document.getElementById("fichar-pin").hidden = true;
             document.getElementById("fichar-zona").hidden = true;
+            var qrZonaSinEmp = document.getElementById("qr-zona");
+            if (qrZonaSinEmp) qrZonaSinEmp.hidden = false;
             document.getElementById("estado-nombre").textContent = "Tu estado ahora";
             badge.className = "sello fuera";
             badge.textContent = "Fuera";
             detalleEl.textContent = "";
+            document.getElementById("btn-entrar").hidden = true;
+            document.getElementById("btn-pausa").hidden = true;
+            document.getElementById("btn-volver").hidden = true;
+            document.getElementById("btn-salir").hidden = true;
             document.getElementById("btn-entrar").disabled = true;
             document.getElementById("btn-pausa").disabled = true;
             document.getElementById("btn-volver").disabled = true;
             document.getElementById("btn-salir").disabled = true;
-            document.getElementById("total-hoy").textContent = "0 h 00 min";
+            document.getElementById("total-hoy").textContent = "00:00:00";
             document.getElementById("timeline").innerHTML = "";
             document.getElementById("timeline-vacio").style.display = "block";
             var conf0 = document.getElementById("confirmacion");
@@ -1342,6 +1404,17 @@
           var mostrarPin = !puedeFichar || cambiandoPin;
           document.getElementById("fichar-pin").hidden = !mostrarPin;
           document.getElementById("fichar-zona").hidden = !puedeFichar || cambiandoPin;
+          // QR fuera de la pantalla de dentro: una vez que el empleado ha entrado
+          // con su nombre y su PIN, ya no tiene que escanear nada y el QR no se ve.
+          // Solo se ve antes de entrar, cuando aún no ha fichado con su usuario.
+          var qrZona = document.getElementById("qr-zona");
+          if (qrZona) {
+            var estabaOculta = qrZona.hidden;
+            qrZona.hidden = puedeFichar;
+            if (puedeFichar && !estabaOculta && typeof pararCamara === "function") {
+              try { pararCamara(); } catch (eQr) {}
+            }
+          }
           document.getElementById("fichar-pin-cancelar").hidden = !cambiandoPin;
           if (mostrarPin) {
             pintarTextosPinFichar(emp);
@@ -1366,16 +1439,29 @@
           detalleEl.textContent = detalle;
           pintarCuentaAtras(emp);
 
-          document.getElementById("btn-entrar").disabled = estado !== "fuera";
-          document.getElementById("btn-pausa").disabled = estado !== "dentro";
-          document.getElementById("btn-volver").disabled = estado !== "pausa";
-          document.getElementById("btn-salir").disabled = estado === "fuera";
+          // Solo se ve el botón que toca en cada estado, los demás no se ven:
+          // - Fuera: solo «Entrar».
+          // - Dentro (contador en marcha): «Pausa» y «Salir»; «Entrar» y «Volver» no se ven.
+          // - En pausa: «Pausa» se sustituye por «Volver» y se ve también «Salir»;
+          //   «Entrar» y «Pausa» no se ven.
+          var bEntrar = document.getElementById("btn-entrar");
+          var bPausa = document.getElementById("btn-pausa");
+          var bVolver = document.getElementById("btn-volver");
+          var bSalir = document.getElementById("btn-salir");
+          if (estado === "dentro") {
+            bEntrar.hidden = true; bPausa.hidden = false; bVolver.hidden = true; bSalir.hidden = false;
+          } else if (estado === "pausa") {
+            bEntrar.hidden = true; bPausa.hidden = true; bVolver.hidden = false; bSalir.hidden = false;
+          } else {
+            bEntrar.hidden = false; bPausa.hidden = true; bVolver.hidden = true; bSalir.hidden = true;
+          }
+          bEntrar.disabled = false; bPausa.disabled = false; bVolver.disabled = false; bSalir.disabled = false;
 
           var conf = document.getElementById("confirmacion");
           conf.textContent = mensaje;
           conf.className = "confirmacion" + (mensaje ? " visible" : "");
 
-          document.getElementById("total-hoy").textContent = duracionTexto(trabajadoMs(eventos));
+          document.getElementById("total-hoy").textContent = duracionDigital(trabajadoMs(eventos));
           var tl = document.getElementById("timeline");
           tl.innerHTML = "";
           eventos.forEach(function (e) {
@@ -1404,34 +1490,34 @@
           var objetivoMs = objetivoMin * 60000;
           var trabajado = trabajadoMs(eventos);
           var restoMs = objetivoMs - trabajado;
-          grande.className = "ca-grande";
+          grande.className = "ca-grande digital-bomba";
           if (!eventos.length) {
-            etiqueta.textContent = "Tu jornada de hoy";
-            grande.textContent = duracionTexto(objetivoMs);
+            etiqueta.textContent = "Te quedan";
+            grande.textContent = duracionDigital(objetivoMs);
             detalle.textContent = conHorario
               ? "Según tu horario: " + resumenSegmentos(segs) + ". La cuenta atrás empieza cuando fiches la entrada."
               : "Sin horario fijo: la cuenta atrás empieza cuando fiches la entrada.";
             return;
           }
           if (estado === "fuera") {
-            etiqueta.textContent = "Resumen de hoy";
-            grande.textContent = "Jornada terminada";
+            etiqueta.textContent = "Te quedan";
+            grande.textContent = "00:00:00";
             var dif = trabajado - objetivoMs;
-            var txt = "Has trabajado " + duracionTexto(trabajado) + " de " + duracionTexto(objetivoMs) + " previstas.";
+            var txt = "Jornada terminada. Has trabajado " + duracionTexto(trabajado) + " de " + duracionTexto(objetivoMs) + " previstas.";
             if (dif >= 60000) txt += " Has hecho " + duracionTexto(dif) + " de más.";
             else if (dif <= -60000) txt += " Te han faltado " + duracionTexto(-dif) + ".";
             detalle.textContent = txt;
             return;
           }
-          etiqueta.textContent = estado === "pausa" ? "Cuenta atrás de la jornada · en pausa" : "Cuenta atrás de la jornada";
+          etiqueta.textContent = estado === "pausa" ? "Te quedan · en pausa" : "Te quedan";
           if (restoMs <= 0) {
-            grande.textContent = "Jornada cumplida";
-            detalle.textContent = "Ya has cubierto tus " + duracionTexto(objetivoMs) + " de hoy. Llevas " + duracionTexto(-restoMs) + " de más.";
+            grande.textContent = "00:00:00";
+            detalle.textContent = "Jornada cumplida. Ya has cubierto tus " + duracionTexto(objetivoMs) + " de hoy. Llevas " + duracionTexto(-restoMs) + " de más.";
             return;
           }
-          grande.textContent = restoMs < 60000 ? "Te queda menos de 1 min" : "Te quedan " + duracionTexto(restoMs);
+          grande.textContent = duracionDigital(restoMs);
           if (estado === "dentro") {
-            grande.className = "ca-grande activa";
+            grande.className = "ca-grande digital-bomba activa";
             detalle.textContent = conHorario
               ? "Según tu horario, hoy sales a las " + segs[segs.length - 1].s + "."
               : "Si no paras, terminas sobre las " + horaTexto(Date.now() + restoMs) + ".";
@@ -3403,7 +3489,7 @@
           var zona = document.getElementById("fichar-zona");
           if (emp && zona && !zona.hidden && fichajeId === emp.id && !cambiandoPin) {
             pintarCuentaAtras(emp);
-            document.getElementById("total-hoy").textContent = duracionTexto(trabajadoMs(eventosDe(emp.id)));
+            document.getElementById("total-hoy").textContent = duracionDigital(trabajadoMs(eventosDe(emp.id)));
           }
         }, 1000);
         setInterval(pintar, 30000);
