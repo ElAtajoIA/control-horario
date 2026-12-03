@@ -504,6 +504,42 @@
       }
       .horario-dia .tramo { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; color: var(--ink-soft); }
 
+      /* Calendario de turnos: horas de la empresa, patrón por empleado y semanas */
+      .turno-empresa-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+      .turno-empresa-fila .dia-nombre { width: 140px; font-size: 17px; font-weight: 500; flex: none; }
+      .turno-empresa-fila input[type="time"] {
+        min-height: 48px; padding: 8px 10px;
+        background: var(--bg); border: 1px solid var(--control); color: var(--ink);
+        font-size: 17px; font-family: inherit; border-radius: 0;
+      }
+      .turno-empresa-fila .tramo { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; color: var(--ink-soft); }
+      .rot-bloque { border-top: 1px solid var(--line); padding: 20px 0 8px; margin-top: 20px; }
+      .rot-bloque .nombre { font-size: 21px; font-weight: 600; }
+      .rot-bloque select, .rot-bloque input[type="date"] {
+        min-height: 48px; padding: 8px 10px;
+        background: var(--bg); border: 1px solid var(--control); color: var(--ink);
+        font-size: 17px; font-family: inherit; border-radius: 0;
+      }
+      .cal-semana { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+      .cal-semana.actual { background: var(--bg-soft); padding-left: 10px; padding-right: 10px; }
+      .cal-fecha { font-size: 17px; font-weight: 500; min-width: 200px; }
+      .cal-fecha .cal-hoy { display: block; font-size: 14px; font-weight: 700; color: var(--accent-text); }
+      .btn-cal-turno {
+        min-height: 48px; padding: 10px 18px; cursor: pointer;
+        background: var(--bg); border: 2px solid var(--control); color: var(--ink);
+        border-radius: 0; font-size: 17px; font-weight: 600; font-family: inherit;
+      }
+      .btn-cal-turno.a-mano { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--accent); }
+      .cal-nota { font-size: 15px; color: var(--ink-soft); }
+      body[data-skin="1"] .turno-empresa-fila input[type="time"], body[data-skin="1"] .rot-bloque select, body[data-skin="1"] .rot-bloque input[type="date"] { border: 2px solid #111111; background: #FFFFFF; }
+      body[data-skin="1"] .btn-cal-turno { border: 2px solid #111111; background: #FFFFFF; font-weight: 700; }
+      body[data-skin="2"] .turno-empresa-fila input[type="time"], body[data-skin="2"] .rot-bloque select, body[data-skin="2"] .rot-bloque input[type="date"] { background: #0F172A; border-color: #475569; }
+      body[data-skin="5"] .turno-empresa-fila, body[data-skin="5"] .rot-bloque, body[data-skin="5"] .cal-semana { border-top: 2px dashed #C9C2B2; }
+      body[data-skin="5"] .turno-empresa-fila input[type="time"], body[data-skin="5"] .rot-bloque select, body[data-skin="5"] .rot-bloque input[type="date"] { border: 2px solid #1A1A1A; background: transparent; }
+      body[data-skin="5"] .btn-cal-turno { border: 2px solid #1A1A1A; background: transparent; font-weight: 700; }
+      body[data-skin="7"] .turno-empresa-fila input[type="time"], body[data-skin="7"] .rot-bloque select, body[data-skin="7"] .rot-bloque input[type="date"] { border-radius: 10px; background: rgba(30,27,75,0.65); border-color: rgba(165,180,252,0.55); }
+      body[data-skin="7"] .btn-cal-turno { border-radius: 10px; }
+
       /* Secciones plegables de Administración: solo se ve la cabecera con ▸/▾ */
       .cab-plegable {
         width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -1180,6 +1216,37 @@
         </div>
         </div>
 
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-turnos"><span>Calendario de turnos</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-turnos" hidden>
+        <div class="tarjeta" style="margin-top:0;">
+          <p style="margin:0 0 12px; font-size:18px;"><strong>Esto lo eliges tú, el administrador.</strong> Aquí está el calendario que faltaba: las semanas de cada empleado, con el turno que toca en cada una.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Las horas de mañana y de tarde se definen una sola vez, aquí abajo, para toda la empresa</strong>, y valen para todos por defecto. Después, a cada empleado le marcas cómo trabaja: <strong>siempre el mismo turno</strong> o <strong>semanas alternas</strong> —una de mañana y la siguiente de tarde—, diciendo en qué semana empieza y de qué turno.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;">En el calendario de cada empleado verás sus próximas semanas ya marcadas según su patrón. <strong>Si una semana concreta tiene que ser distinta</strong> —un cambio, unas vacaciones del compañero—, pulsa el turno de esa semana y cámbialo solo para esa semana: el resto sigue el patrón.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;">El turno vale <strong>de lunes a viernes</strong>. El sábado y el domingo manda el horario por días de la tarjeta del empleado, como hasta ahora. Y si un empleado es la excepción y trabaja con otras horas, en su bloque de abajo puedes ponerle las suyas: mandarán sobre las de la empresa solo para él.</p>
+          <p class="pin-ayuda">El turno de cada día es el que manda en todo lo demás: la cuenta atrás del empleado, las horas que tocan ese día, el cierre automático si está activado, los retrasos y los puntos se calculan con el turno que toque esa semana.</p>
+          <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Horas de los turnos (para toda la empresa)</h3>
+          <div class="turno-empresa-fila">
+            <span class="dia-nombre">Mañana</span>
+            <span class="tramo"><input type="time" id="turno-emp-m-e" aria-label="Entrada del turno de mañana" /> – <input type="time" id="turno-emp-m-s" aria-label="Salida del turno de mañana" /></span>
+          </div>
+          <div class="turno-empresa-fila">
+            <span class="dia-nombre">Tarde</span>
+            <span class="tramo"><input type="time" id="turno-emp-t-e" aria-label="Entrada del turno de tarde" /> – <input type="time" id="turno-emp-t-s" aria-label="Salida del turno de tarde" /></span>
+          </div>
+          <div class="turno-empresa-fila">
+            <span class="dia-nombre">Mañana y tarde</span>
+            <span class="tramo"><input type="time" id="turno-emp-p-e1" aria-label="Entrada de mañana del turno partido" /> – <input type="time" id="turno-emp-p-s1" aria-label="Salida de mañana del turno partido" /></span>
+            <span class="tramo"><input type="time" id="turno-emp-p-e2" aria-label="Entrada de tarde del turno partido" /> – <input type="time" id="turno-emp-p-s2" aria-label="Salida de tarde del turno partido" /></span>
+          </div>
+          <p class="form-error" id="turnos-empresa-error"></p>
+          <p class="form-ok" id="turnos-empresa-ok" role="status"></p>
+          <button type="button" class="btn-guardar" id="btn-guardar-turnos-empresa">Guardar horas de los turnos</button>
+          <h3 style="margin:30px 0 6px; font-size:22px; font-weight:600;">Turno de cada empleado</h3>
+          <p class="pin-ayuda">Cada cambio que hagas aquí se guarda al momento. En el calendario, el turno con el borde marcado es una semana cambiada a mano; los demás siguen el patrón del empleado.</p>
+          <div id="turnos-empleados"></div>
+        </div>
+        </div>
+
         <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-empresa"><span>Mi empresa</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
         <div class="cuerpo-plegable" id="cuerpo-empresa" hidden>
         <div class="tarjeta" style="margin-top:0;">
@@ -1798,11 +1865,35 @@
         if (!ajustes.cierreAuto || typeof ajustes.cierreAuto !== "object") ajustes.cierreAuto = {};
         if (typeof ajustes.cierreAuto.activo !== "boolean") ajustes.cierreAuto.activo = false;
         var cierreRecienGuardado = false;
+        // Calendario de turnos: las horas de mañana, tarde y mañana y tarde se
+        // definen UNA vez para toda la empresa (ajustes.turnos) y valen para
+        // todos por defecto. Cada empleado puede seguir siempre el mismo turno
+        // o semanas alternas (emp.rotacion: patrón, semana de inicio y cambios
+        // a mano por semana), y solo si es la excepción, el jefe le pone otras
+        // horas (emp.turnosPropios) que mandan sobre las de la empresa para él.
+        if (!ajustes.turnos || typeof ajustes.turnos !== "object") ajustes.turnos = {};
+        function turnoSimpleGuardado(t, de, ds) {
+          if (!t || typeof t !== "object") return { e: de, s: ds };
+          return {
+            e: (typeof t.e === "string" && minutosDeHora(t.e) !== null) ? t.e : de,
+            s: (typeof t.s === "string" && minutosDeHora(t.s) !== null) ? t.s : ds
+          };
+        }
+        function turnoPartidoGuardado(t) {
+          function hv(v, d) { return (t && typeof v === "string" && minutosDeHora(v) !== null) ? v : d; }
+          if (!t || typeof t !== "object") return { e1: "09:00", s1: "14:00", e2: "17:00", s2: "20:00" };
+          return { e1: hv(t.e1, "09:00"), s1: hv(t.s1, "14:00"), e2: hv(t.e2, "17:00"), s2: hv(t.s2, "20:00") };
+        }
+        ajustes.turnos.manana = turnoSimpleGuardado(ajustes.turnos.manana, "08:00", "15:00");
+        ajustes.turnos.tarde = turnoSimpleGuardado(ajustes.turnos.tarde, "15:00", "22:00");
+        ajustes.turnos.partido = turnoPartidoGuardado(ajustes.turnos.partido);
+        var turnosEmpresaRecienGuardados = false;
+        var notasTurnos = {}; // id de empleado -> confirmación visible en su bloque del calendario
         function objetivoMinutosFecha(emp, claveFecha) {
           var partes = String(claveFecha).split("-");
           if (partes.length !== 3) return Math.round(horasContratoDe(emp) * 60);
           var fecha = new Date(parseInt(partes[0], 10), parseInt(partes[1], 10) - 1, parseInt(partes[2], 10));
-          var segs = segmentosDeDia(emp, fecha.getDay());
+          var segs = segmentosDeFecha(emp, fecha);
           var min = segs.length ? minutosSegmentos(segs) : 0;
           if (min <= 0) min = Math.round(horasContratoDe(emp) * 60);
           return min;
@@ -1884,7 +1975,7 @@
               if (e.tipo === "entrada" && primeraEntrada === null) primeraEntrada = e;
             });
             if (!primeraEntrada) return;
-            var segs = segmentosDeDia(emp, fecha.getDay());
+            var segs = segmentosDeFecha(emp, fecha);
             if (!segs.length) return;
             var schedMin = minutosDeHora(segs[0].e);
             if (schedMin === null) return;
@@ -1915,7 +2006,7 @@
             if (clave > hoy) return;
             var esHoy = clave === hoy;
             var eventos = porDia[clave] || [];
-            var segs = segmentosDeDia(emp, fecha.getDay());
+            var segs = segmentosDeFecha(emp, fecha);
             if (!eventos.length) {
               if (!esHoy && segs.length) sinFichar++;
               return;
@@ -2181,9 +2272,7 @@
         // Mañana y Tarde; en cualquier otro caso, Tramo 1, Tramo 2…
         function nombreTramo(emp, indice, totalTramos) {
           try {
-            var h = (emp && emp.horario) || {};
-            var d = h[String(new Date().getDay())];
-            if (d && d.tipo === "P" && totalTramos >= 2) {
+            if (emp && tipoDeFecha(emp, new Date()) === "P" && totalTramos >= 2) {
               if (indice === 0) return "Mañana";
               if (indice === 1) return "Tarde";
             }
@@ -2279,9 +2368,92 @@
         function resumenSegmentos(segs) {
           return segs.map(function (sg) { return sg.e + "–" + sg.s; }).join(" y ");
         }
+        /* ---------- Calendario de turnos: qué turno toca cada semana ----------
+           La rotación de un empleado (emp.rotacion):
+           - modo "": sin calendario; manda el horario por días de su tarjeta.
+           - modo "fijo": siempre el mismo turno (turnoFijo: M, T o P).
+           - modo "alterno": una semana de un turno y la siguiente del otro;
+             «empieza» es el turno de la semana de «semanaInicio» (un lunes).
+           - semanas: cambios a mano, por semana (clave = fecha del lunes):
+             esa semana vale el turno puesto ahí, no el del patrón.
+           El turno vale de lunes a viernes; sábado y domingo mandan el
+           horario por días de la tarjeta, como hasta ahora.
+           Las horas de cada turno son las de la empresa (ajustes.turnos),
+           salvo que el empleado tenga las suyas (emp.turnosPropios). */
+        var TURNO_NOMBRE = { M: "Mañana", T: "Tarde", P: "Mañana y tarde" };
+        var MESES_NOMBRE = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+        function lunesDeFecha(fecha) {
+          var f = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+          f.setDate(f.getDate() - ((f.getDay() + 6) % 7)); // el lunes de su semana
+          return f;
+        }
+        function rotacionDe(emp) {
+          var r = (emp && emp.rotacion) || {};
+          var inicio = "";
+          if (typeof r.semanaInicio === "string" && fechaDeClave(r.semanaInicio)) {
+            inicio = claveDeFecha(lunesDeFecha(fechaDeClave(r.semanaInicio)));
+          }
+          return {
+            modo: (r.modo === "fijo" || r.modo === "alterno") ? r.modo : "",
+            turnoFijo: (r.turnoFijo === "T" || r.turnoFijo === "P") ? r.turnoFijo : "M",
+            empieza: r.empieza === "T" ? "T" : "M",
+            semanaInicio: inicio,
+            semanas: (r.semanas && typeof r.semanas === "object") ? r.semanas : {}
+          };
+        }
+        function turnoDeSemana(emp, fecha) {
+          var rot = rotacionDe(emp);
+          if (!rot.modo) return "";
+          var claveLunes = claveDeFecha(lunesDeFecha(fecha));
+          if (Object.prototype.hasOwnProperty.call(rot.semanas, claveLunes)) {
+            var puesto = rot.semanas[claveLunes];
+            return (puesto === "M" || puesto === "T" || puesto === "P") ? puesto : "";
+          }
+          if (rot.modo === "fijo") return rot.turnoFijo;
+          var inicio = rot.semanaInicio ? fechaDeClave(rot.semanaInicio) : lunesDeFecha(new Date());
+          var difSemanas = Math.round((lunesDeFecha(fecha).getTime() - lunesDeFecha(inicio).getTime()) / (7 * 24 * 3600 * 1000));
+          var tocaInicio = ((difSemanas % 2) + 2) % 2 === 0;
+          if (tocaInicio) return rot.empieza;
+          return rot.empieza === "M" ? "T" : "M";
+        }
+        function segmentosDeTurno(emp, tipo) {
+          var propios = (emp && emp.turnosPropios) || {};
+          if (tipo === "M" || tipo === "T") {
+            var h = (tipo === "M" ? (propios.manana || ajustes.turnos.manana) : (propios.tarde || ajustes.turnos.tarde));
+            return (h.e && h.s) ? [{ e: h.e, s: h.s }] : [];
+          }
+          if (tipo === "P") {
+            var p = propios.partido || ajustes.turnos.partido;
+            var segsP = [];
+            if (p.e1 && p.s1) segsP.push({ e: p.e1, s: p.s1 });
+            if (p.e2 && p.s2) segsP.push({ e: p.e2, s: p.s2 });
+            return segsP;
+          }
+          return [];
+        }
+        // Segmentos que tocan en una fecha concreta: con calendario de turnos,
+        // de lunes a viernes manda el turno de esa semana; sin calendario (o en
+        // fin de semana), manda el horario por días de siempre.
+        function segmentosDeFecha(emp, fecha) {
+          var rot = rotacionDe(emp);
+          if (rot.modo) {
+            var dia = fecha.getDay();
+            if (dia >= 1 && dia <= 5) return segmentosDeTurno(emp, turnoDeSemana(emp, fecha));
+            return segmentosDeDia(emp, dia);
+          }
+          return segmentosDeDia(emp, fecha.getDay());
+        }
+        function tipoDeFecha(emp, fecha) {
+          var rot = rotacionDe(emp);
+          if (rot.modo && fecha.getDay() >= 1 && fecha.getDay() <= 5) return turnoDeSemana(emp, fecha);
+          var h = (emp && emp.horario) || {};
+          var d = h[String(fecha.getDay())];
+          return (d && d.tipo) ? d.tipo : "";
+        }
+
         // Minutos que tocan hoy: los del horario de hoy si lo hay; si no, las horas de contrato.
         function objetivoMinutosHoy(emp) {
-          var segs = segmentosDeDia(emp, new Date().getDay());
+          var segs = segmentosDeFecha(emp, new Date());
           var min = segs.length ? minutosSegmentos(segs) : 0;
           if (min <= 0) min = Math.round(horasContratoDe(emp) * 60);
           return min;
@@ -2589,7 +2761,7 @@
           var detalle = document.getElementById("ca-detalle");
           var eventos = eventosDe(emp.id);
           var estado = estadoDe(eventos);
-          var segs = segmentosDeDia(emp, new Date().getDay());
+          var segs = segmentosDeFecha(emp, new Date());
           var conHorario = segs.length > 0;
           var objetivoMin = objetivoMinutosHoy(emp);
           var objetivoMs = objetivoMin * 60000;
@@ -2643,7 +2815,7 @@
 
             var entrada = null;
             for (var i = 0; i < eventos.length; i++) { if (eventos[i].tipo === "entrada") { entrada = eventos[i]; break; } }
-            var segsHoy = segmentosDeDia(emp, new Date().getDay());
+            var segsHoy = segmentosDeFecha(emp, new Date());
 
             var card = document.createElement("div");
             card.className = "admin-card";
@@ -2837,9 +3009,14 @@
               '<span class="tramo tramo2"' + (tipo === "P" ? "" : " hidden") + '><input type="time" data-h="e2" value="' + e2 + '" aria-label="Entrada de tarde del ' + DIAS_NOMBRE[dia] + '" /> – <input type="time" data-h="s2" value="' + s2 + '" aria-label="Salida de tarde del ' + DIAS_NOMBRE[dia] + '" /></span>' +
               '</div>';
           }).join("");
+          var notaRot = "";
+          if (rotacionDe(emp).modo) {
+            notaRot = '<p class="pin-ayuda" style="margin-top:8px;"><strong>Ojo:</strong> este empleado sigue el Calendario de turnos (Administración → «Calendario de turnos»): de lunes a viernes manda el turno de cada semana. Este horario por días solo se usa el sábado y el domingo.</p>';
+          }
           return '<div class="horario-bloque">' +
             '<p class="horario-titulo">Horario (opcional)</p>' +
             '<p class="pin-ayuda">Si no pones horario, ficha y cubre sus horas de contrato, como siempre. Con horario, la cuenta atrás de cada día sigue el horario de ese día.</p>' +
+            notaRot +
             '<div class="horario-semana">' +
             '<button type="button" class="btn-semana" data-semana="M">Semana de mañanas</button>' +
             '<button type="button" class="btn-semana" data-semana="T">Semana de tardes</button>' +
@@ -3055,6 +3232,211 @@
           }
         }
 
+        /* ---------- Administración: Calendario de turnos ---------- */
+        function guardarTurnoEmpleado(emp, texto) {
+          guardarAjustes();
+          nubeGuardarEmpleado(emp);
+          notasTurnos[emp.id] = texto;
+          pintarTurnosAdmin();
+          pintar();
+        }
+        function fechaTextoLarga(fecha) {
+          return fecha.getDate() + " de " + MESES_NOMBRE[fecha.getMonth()] + " de " + fecha.getFullYear();
+        }
+        function bloqueTurnoEmpleado(emp) {
+          var rot = rotacionDe(emp);
+          var bloque = document.createElement("div");
+          bloque.className = "rot-bloque";
+          var hoyFecha = new Date();
+          var tipoEstaSemana = rot.modo ? turnoDeSemana(emp, hoyFecha) : "";
+          var resumen = "";
+          if (!rot.modo) {
+            resumen = "Sin calendario de turnos: ficha según el horario por días de su tarjeta o, si no tiene, según sus horas de contrato.";
+          } else if (rot.modo === "fijo") {
+            resumen = "Siempre el mismo turno: " + TURNO_NOMBRE[rot.turnoFijo] + " (" + resumenSegmentos(segmentosDeTurno(emp, rot.turnoFijo)) + "), de lunes a viernes.";
+          } else {
+            resumen = "Semanas alternas: la semana del " + (rot.semanaInicio ? fechaTextoLarga(fechaDeClave(rot.semanaInicio)) : "—") + " empieza de " + TURNO_NOMBRE[rot.empieza] + " y la siguiente del otro turno. Esta semana toca de " + TURNO_NOMBRE[tipoEstaSemana] + ".";
+          }
+          if (rot.modo && emp.turnosPropios) resumen += " Tiene horas propias (la excepción): no usa las horas de la empresa.";
+          var nota = notasTurnos[emp.id] || "";
+          var html =
+            '<span class="nombre">' + esc(emp.nombre) + '</span>' +
+            '<p class="pin-ayuda" style="margin:6px 0 12px;">' + esc(resumen) + '</p>' +
+            '<div class="campo"><label>Cómo trabaja</label>' +
+            '<select data-rot="modo" aria-label="Cómo trabaja ' + esc(emp.nombre) + '">' +
+            '<option value=""' + (rot.modo === "" ? " selected" : "") + '>Sin calendario de turnos</option>' +
+            '<option value="fijo"' + (rot.modo === "fijo" ? " selected" : "") + '>Siempre el mismo turno</option>' +
+            '<option value="alterno"' + (rot.modo === "alterno" ? " selected" : "") + '>Semanas alternas</option>' +
+            '</select></div>';
+          if (rot.modo === "fijo") {
+            html += '<div class="campo"><label>Su turno de siempre</label>' +
+              '<select data-rot="turnoFijo" aria-label="Turno fijo de ' + esc(emp.nombre) + '">' +
+              '<option value="M"' + (rot.turnoFijo === "M" ? " selected" : "") + '>Mañana</option>' +
+              '<option value="T"' + (rot.turnoFijo === "T" ? " selected" : "") + '>Tarde</option>' +
+              '<option value="P"' + (rot.turnoFijo === "P" ? " selected" : "") + '>Mañana y tarde</option>' +
+              '</select></div>';
+          }
+          if (rot.modo === "alterno") {
+            html += '<div class="campo"><label>La semana que empieza el lunes…</label>' +
+              '<input type="date" data-rot="semanaInicio" value="' + esc(rot.semanaInicio) + '" aria-label="Semana de inicio de ' + esc(emp.nombre) + '" /></div>' +
+              '<div class="campo"><label>…empieza de</label>' +
+              '<select data-rot="empieza" aria-label="Turno de la semana de inicio de ' + esc(emp.nombre) + '">' +
+              '<option value="M"' + (rot.empieza === "M" ? " selected" : "") + '>Mañana</option>' +
+              '<option value="T"' + (rot.empieza === "T" ? " selected" : "") + '>Tarde</option>' +
+              '</select></div>' +
+              '<p class="pin-ayuda" style="margin-bottom:10px;">Si eliges un día que no es lunes, se usa el lunes de esa semana. A partir de esa semana, los turnos van alternando solos; el calendario de abajo ya los trae marcados.</p>';
+          }
+          if (rot.modo) {
+            html += '<div data-rot="calendario">';
+            var lunesBase = lunesDeFecha(hoyFecha);
+            for (var w = 0; w < 8; w++) {
+              var lunes = new Date(lunesBase.getFullYear(), lunesBase.getMonth(), lunesBase.getDate() + w * 7);
+              var claveL = claveDeFecha(lunes);
+              var tipoW = turnoDeSemana(emp, lunes);
+              var aMano = Object.prototype.hasOwnProperty.call(rot.semanas, claveL);
+              html += '<div class="cal-semana' + (w === 0 ? " actual" : "") + '">' +
+                '<span class="cal-fecha">Semana del ' + fechaTextoLarga(lunes) + (w === 0 ? '<span class="cal-hoy">Esta semana</span>' : "") + '</span>' +
+                '<button type="button" class="btn-cal-turno' + (aMano ? " a-mano" : "") + '" data-lunes="' + claveL + '">' + TURNO_NOMBRE[tipoW] + '</button>' +
+                '<span class="cal-nota">' + (aMano ? "Cambiada a mano · pulsa para seguir cambiando, hasta volver al patrón" : "Según su patrón · pulsa el turno para cambiar solo esta semana") + '</span>' +
+                '</div>';
+            }
+            html += '</div>';
+            // Excepción: horas propias de este empleado, si el jefe se las pone.
+            var propios = emp.turnosPropios || {};
+            var efM = propios.manana || ajustes.turnos.manana;
+            var efT = propios.tarde || ajustes.turnos.tarde;
+            var efP = propios.partido || ajustes.turnos.partido;
+            html += '<button type="button" class="btn-sin-cambiar" data-rot="btn-propias">' + (emp.turnosPropios ? "Cambiar las horas propias de este empleado" : "Ponerle otras horas a este empleado (excepción)") + '</button>' +
+              '<div data-rot="propias-bloque" hidden>' +
+              '<p class="pin-ayuda" style="margin:12px 0 6px;">' + (emp.turnosPropios
+                ? "Este empleado tiene horas propias: para él mandan estas, no las de la empresa."
+                : "Ahora mismo usa las horas de la empresa, como todos. Si escribes otras y guardas, serán solo para este empleado.") + '</p>' +
+              '<div class="turno-empresa-fila"><span class="dia-nombre">Mañana</span><span class="tramo"><input type="time" data-prop="m-e" value="' + efM.e + '" aria-label="Entrada de mañana propia" /> – <input type="time" data-prop="m-s" value="' + efM.s + '" aria-label="Salida de mañana propia" /></span></div>' +
+              '<div class="turno-empresa-fila"><span class="dia-nombre">Tarde</span><span class="tramo"><input type="time" data-prop="t-e" value="' + efT.e + '" aria-label="Entrada de tarde propia" /> – <input type="time" data-prop="t-s" value="' + efT.s + '" aria-label="Salida de tarde propia" /></span></div>' +
+              '<div class="turno-empresa-fila"><span class="dia-nombre">Mañana y tarde</span><span class="tramo"><input type="time" data-prop="p-e1" value="' + efP.e1 + '" aria-label="Entrada de mañana propia" /> – <input type="time" data-prop="p-s1" value="' + efP.s1 + '" aria-label="Salida de mañana propia" /></span><span class="tramo"><input type="time" data-prop="p-e2" value="' + efP.e2 + '" aria-label="Entrada de tarde propia" /> – <input type="time" data-prop="p-s2" value="' + efP.s2 + '" aria-label="Salida de tarde propia" /></span></div>' +
+              '<div class="form-botones">' +
+              '<button type="button" class="btn-guardar" data-rot="guardar-propias">Guardar horas de este empleado</button>' +
+              (emp.turnosPropios ? '<button type="button" class="btn-borrar-emp" data-rot="quitar-propias">Volver a las horas de la empresa</button>' : "") +
+              '</div></div>';
+          }
+          html += '<p class="form-error"></p>' +
+            '<p class="form-ok' + (nota ? " visible" : "") + '">' + esc(nota) + '</p>';
+          bloque.innerHTML = html;
+
+          var errorEl = bloque.querySelector(".form-error");
+          function fallar(txt) { errorEl.textContent = txt; errorEl.className = "form-error visible"; }
+
+          var selModo = bloque.querySelector('[data-rot="modo"]');
+          selModo.addEventListener("change", function () {
+            emp.rotacion = rotacionDe(emp);
+            emp.rotacion.modo = selModo.value;
+            if (selModo.value === "alterno" && !emp.rotacion.semanaInicio) {
+              emp.rotacion.semanaInicio = claveDeFecha(lunesDeFecha(new Date()));
+            }
+            guardarTurnoEmpleado(emp, selModo.value
+              ? "✔ Guardado: " + emp.nombre.split(" ")[0] + " ya sigue el calendario de turnos."
+              : "✔ Guardado: " + emp.nombre.split(" ")[0] + " ya no sigue el calendario de turnos.");
+          });
+          var selFijo = bloque.querySelector('[data-rot="turnoFijo"]');
+          if (selFijo) selFijo.addEventListener("change", function () {
+            emp.rotacion = rotacionDe(emp);
+            emp.rotacion.turnoFijo = selFijo.value;
+            guardarTurnoEmpleado(emp, "✔ Guardado: su turno de siempre es ahora " + TURNO_NOMBRE[selFijo.value] + ".");
+          });
+          var selEmpieza = bloque.querySelector('[data-rot="empieza"]');
+          if (selEmpieza) selEmpieza.addEventListener("change", function () {
+            emp.rotacion = rotacionDe(emp);
+            emp.rotacion.empieza = selEmpieza.value;
+            guardarTurnoEmpleado(emp, "✔ Guardado: la semana de inicio empieza de " + TURNO_NOMBRE[selEmpieza.value] + " y las demás alternan.");
+          });
+          var inpInicio = bloque.querySelector('[data-rot="semanaInicio"]');
+          if (inpInicio) inpInicio.addEventListener("change", function () {
+            var f = fechaDeClave(inpInicio.value);
+            if (!f) { fallar("Elige la semana de inicio en el calendario."); return; }
+            emp.rotacion = rotacionDe(emp);
+            emp.rotacion.semanaInicio = claveDeFecha(lunesDeFecha(f));
+            guardarTurnoEmpleado(emp, "✔ Guardado: su patrón empieza la semana del " + fechaTextoLarga(lunesDeFecha(f)) + ".");
+          });
+          var btnsSemanaCal = bloque.querySelectorAll(".btn-cal-turno");
+          for (var bc = 0; bc < btnsSemanaCal.length; bc++) {
+            (function (btn) {
+              btn.addEventListener("click", function () {
+                var claveL = btn.getAttribute("data-lunes");
+                var fL = fechaDeClave(claveL);
+                if (!fL) return;
+                emp.rotacion = rotacionDe(emp);
+                var CICLO = ["M", "T", "P"];
+                if (Object.prototype.hasOwnProperty.call(emp.rotacion.semanas, claveL)) {
+                  var idx = CICLO.indexOf(emp.rotacion.semanas[claveL]);
+                  if (idx >= 2 || idx < 0) delete emp.rotacion.semanas[claveL];
+                  else emp.rotacion.semanas[claveL] = CICLO[idx + 1];
+                } else {
+                  var efectivo = turnoDeSemana(emp, fL);
+                  var sig = CICLO[(CICLO.indexOf(efectivo) + 1) % 3];
+                  emp.rotacion.semanas[claveL] = sig || "M";
+                }
+                var nuevoTipo = turnoDeSemana(emp, fL);
+                guardarTurnoEmpleado(emp, "✔ Guardado: la semana del " + fechaTextoLarga(fL) + " queda de " + TURNO_NOMBRE[nuevoTipo] + ".");
+              });
+            })(btnsSemanaCal[bc]);
+          }
+          var btnPropias = bloque.querySelector('[data-rot="btn-propias"]');
+          if (btnPropias) btnPropias.addEventListener("click", function () {
+            var pb = bloque.querySelector('[data-rot="propias-bloque"]');
+            pb.hidden = !pb.hidden;
+          });
+          var btnGuardarPropias = bloque.querySelector('[data-rot="guardar-propias"]');
+          if (btnGuardarPropias) btnGuardarPropias.addEventListener("click", function () {
+            function v(sel) { var el = bloque.querySelector('[data-prop="' + sel + '"]'); return el ? el.value : ""; }
+            var mE = v("m-e"), mS = v("m-s"), tE = v("t-e"), tS = v("t-s");
+            var pE1 = v("p-e1"), pS1 = v("p-s1"), pE2 = v("p-e2"), pS2 = v("p-s2");
+            if (minutosDeHora(mE) === null || minutosDeHora(mS) === null || minutosDeHora(mS) <= minutosDeHora(mE)) { fallar("Revisa sus horas de mañana: pon la entrada y una salida posterior."); return; }
+            if (minutosDeHora(tE) === null || minutosDeHora(tS) === null || minutosDeHora(tS) <= minutosDeHora(tE)) { fallar("Revisa sus horas de tarde: pon la entrada y una salida posterior."); return; }
+            if (minutosDeHora(pE1) === null || minutosDeHora(pS1) === null || minutosDeHora(pS1) <= minutosDeHora(pE1) ||
+                minutosDeHora(pE2) === null || minutosDeHora(pS2) === null || minutosDeHora(pS2) <= minutosDeHora(pE2) || minutosDeHora(pE2) < minutosDeHora(pS1)) {
+              fallar("Revisa sus horas de mañana y tarde: cada salida va después de su entrada, y la tarde entra después de salir de mañana.");
+              return;
+            }
+            emp.turnosPropios = {
+              manana: { e: mE, s: mS },
+              tarde: { e: tE, s: tS },
+              partido: { e1: pE1, s1: pS1, e2: pE2, s2: pS2 }
+            };
+            guardarTurnoEmpleado(emp, "✔ Guardado: " + emp.nombre.split(" ")[0] + " tiene sus propias horas, distintas de las de la empresa.");
+          });
+          var btnQuitarPropias = bloque.querySelector('[data-rot="quitar-propias"]');
+          if (btnQuitarPropias) btnQuitarPropias.addEventListener("click", function () {
+            emp.turnosPropios = null;
+            guardarTurnoEmpleado(emp, "✔ Guardado: " + emp.nombre.split(" ")[0] + " vuelve a las horas de la empresa, como todos.");
+          });
+          return bloque;
+        }
+        function pintarTurnosAdmin() {
+          var camposEmp = [
+            ["turno-emp-m-e", ajustes.turnos.manana.e], ["turno-emp-m-s", ajustes.turnos.manana.s],
+            ["turno-emp-t-e", ajustes.turnos.tarde.e], ["turno-emp-t-s", ajustes.turnos.tarde.s],
+            ["turno-emp-p-e1", ajustes.turnos.partido.e1], ["turno-emp-p-s1", ajustes.turnos.partido.s1],
+            ["turno-emp-p-e2", ajustes.turnos.partido.e2], ["turno-emp-p-s2", ajustes.turnos.partido.s2]
+          ];
+          camposEmp.forEach(function (par) {
+            var inp = document.getElementById(par[0]);
+            if (inp && document.activeElement !== inp) inp.value = par[1];
+          });
+          var okEmp = document.getElementById("turnos-empresa-ok");
+          if (okEmp) {
+            okEmp.textContent = turnosEmpresaRecienGuardados ? "✔ Horas de los turnos guardadas: valen para todos los que no tengan horas propias" : "";
+            okEmp.className = "form-ok" + (turnosEmpresaRecienGuardados ? " visible" : "");
+          }
+          var cont = document.getElementById("turnos-empleados");
+          if (!cont) return;
+          cont.innerHTML = "";
+          if (!ajustes.empleados.length) {
+            cont.innerHTML = '<p class="vacio">Todavía no hay empleados: añádelos en la sección «Empleados» y aquí podrás poner el turno de cada uno.</p>';
+            return;
+          }
+          ajustes.empleados.forEach(function (emp) { cont.appendChild(bloqueTurnoEmpleado(emp)); });
+        }
+
         function pintarAdmin() {
           document.getElementById("aviso-pin").hidden = !(ajustes.pin === "0000" && !avisoPinDescartado);
           document.getElementById("pin-ok").hidden = !pinRecienCambiado;
@@ -3067,7 +3449,7 @@
           pintarPuesto();
           pintarPuntosAdmin();
           pintarCierreAdmin();
-          if (!hayFocoEnAdmin()) pintarEmpleadosAdmin();
+          if (!hayFocoEnAdmin()) { pintarEmpleadosAdmin(); pintarTurnosAdmin(); }
         }
 
         /* ---------- Mi empresa: portada y formulario ----------
@@ -3508,7 +3890,7 @@
           }
           // Sin PIN: lo crea el propio empleado la primera vez que entra a fichar.
           // Sin horario: se pone después en su tarjeta, si lo tiene.
-          var nuevo = { id: "emp" + Date.now(), nombre: nombre, puesto: puesto, correo: correo, pin: "", pinHash: "", pinCreado: false, horasContrato: horasNuevo, horario: {} };
+          var nuevo = { id: "emp" + Date.now(), nombre: nombre, puesto: puesto, correo: correo, pin: "", pinHash: "", pinCreado: false, horasContrato: horasNuevo, horario: {}, rotacion: null, turnosPropios: null };
           ajustes.empleados.push(nuevo);
           guardarAjustes();
           nubeAnadirEmpleado(nuevo);
@@ -4886,6 +5268,41 @@
         });
         pintarPuntosAdmin();
 
+        /* ---------- Calendario de turnos: guardar las horas de la empresa ---------- */
+        document.getElementById("btn-guardar-turnos-empresa").addEventListener("click", function () {
+          var errEl = document.getElementById("turnos-empresa-error");
+          errEl.textContent = "";
+          errEl.className = "form-error";
+          function v(id) { var el = document.getElementById(id); return el ? el.value : ""; }
+          var mE = v("turno-emp-m-e"), mS = v("turno-emp-m-s");
+          var tE = v("turno-emp-t-e"), tS = v("turno-emp-t-s");
+          var pE1 = v("turno-emp-p-e1"), pS1 = v("turno-emp-p-s1"), pE2 = v("turno-emp-p-e2"), pS2 = v("turno-emp-p-s2");
+          if (minutosDeHora(mE) === null || minutosDeHora(mS) === null || minutosDeHora(mS) <= minutosDeHora(mE)) {
+            errEl.textContent = "Revisa el turno de mañana: pon la hora de entrada y una salida posterior.";
+            errEl.className = "form-error visible";
+            return;
+          }
+          if (minutosDeHora(tE) === null || minutosDeHora(tS) === null || minutosDeHora(tS) <= minutosDeHora(tE)) {
+            errEl.textContent = "Revisa el turno de tarde: pon la hora de entrada y una salida posterior.";
+            errEl.className = "form-error visible";
+            return;
+          }
+          if (minutosDeHora(pE1) === null || minutosDeHora(pS1) === null || minutosDeHora(pS1) <= minutosDeHora(pE1) ||
+              minutosDeHora(pE2) === null || minutosDeHora(pS2) === null || minutosDeHora(pS2) <= minutosDeHora(pE2) || minutosDeHora(pE2) < minutosDeHora(pS1)) {
+            errEl.textContent = "Revisa el turno de mañana y tarde: cada salida va después de su entrada, y la tarde entra después de salir de mañana.";
+            errEl.className = "form-error visible";
+            return;
+          }
+          ajustes.turnos.manana = { e: mE, s: mS };
+          ajustes.turnos.tarde = { e: tE, s: tS };
+          ajustes.turnos.partido = { e1: pE1, s1: pS1, e2: pE2, s2: pS2 };
+          guardarAjustes();
+          turnosEmpresaRecienGuardados = true;
+          pintarTurnosAdmin();
+          pintar();
+        });
+        pintarTurnosAdmin();
+
         /* ---------- Cierre automático: solo lo cambia el administrador ---------- */
         var cierreOps = document.querySelectorAll(".cierre-opcion");
         for (var co = 0; co < cierreOps.length; co++) {
@@ -5085,6 +5502,8 @@
             correo: emp.correo || "",
             horasContrato: horasContratoDe(emp),
             horario: emp.horario || {},
+            rotacion: emp.rotacion || null,
+            turnosPropios: emp.turnosPropios || null,
             pinHash: emp.pinHash || "",
             pinCreado: pinCreadoDe(emp)
           };
@@ -5156,7 +5575,9 @@
               pinHash: e.pinHash || "",
               pinCreado: !!e.pinCreado,
               horasContrato: (typeof e.horasContrato === "number" ? e.horasContrato : 8),
-              horario: e.horario || {}
+              horario: e.horario || {},
+              rotacion: e.rotacion || null,
+              turnosPropios: e.turnosPropios || null
             });
           });
           lista.sort(function (a, b) { return a.nombre < b.nombre ? -1 : (a.nombre > b.nombre ? 1 : 0); });
