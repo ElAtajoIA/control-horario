@@ -319,6 +319,12 @@
       body[data-skin="7"] .sol-estado.rechazada { color: #FDA4AF; }
       .sol-botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
       .sol-botones .btn-borrar-emp { margin-left: 0; }
+      .sol-botones .btn-guardar:disabled { opacity: .55; cursor: wait; }
+      /* Motivo visible cuando un reenvío de solicitud no sale: antes el error
+         se tragaba en silencio y el empleado solo veía «pendiente de enviar»
+         para siempre, sin saber por qué ni qué hacer. */
+      .sol-error-envio { color: #C81E1E; font-weight: 600; }
+      body[data-skin="2"] .sol-error-envio, body[data-skin="7"] .sol-error-envio { color: #F87171; }
       .campo input.pin-input { letter-spacing: .35em; max-width: 260px; }
       .form-error { display: none; font-size: 17px; font-weight: 600; color: var(--ink); margin: 4px 0 10px; }
       .form-error.visible { display: block; }
@@ -1023,8 +1029,9 @@
         <p class="pin-ayuda" style="margin-bottom:8px;">Este es tu espacio personal. Solo llegas hasta aquí cuando ya has entrado con tu PIN en tu página de empleado.</p>
         <p class="reg-info" id="emp-admin-nombre"></p>
 
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-aspecto-emp"><span>Aspecto</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-aspecto-emp" hidden>
         <div class="tarjeta" style="margin-top:8px;">
-          <h3>Aspecto</h3>
           <p class="pin-ayuda" style="margin-bottom:16px;">Elige cómo se ve la app. Es la misma opción de aspecto que hay en la administración del jefe: cada diseño lleva una miniatura de la pantalla de fichar tal y como quedará. Al pulsar uno, se aplica al momento en toda la app y queda guardado en este aparato.</p>
           <div class="skin-lista" id="skin-lista-empleado">
             <button type="button" class="skin-opcion" data-skin-val="6" aria-pressed="true">
@@ -1107,9 +1114,11 @@
           </div>
           <p class="form-ok" id="aspecto-emp-ok" role="status"></p>
         </div>
+        </div>
 
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-vacaciones-emp"><span>Vacaciones</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-vacaciones-emp" hidden>
         <div class="tarjeta">
-          <h3>Vacaciones</h3>
           <p class="pin-ayuda" style="margin-bottom:16px;">Pide tus vacaciones aquí: eliges las fechas, si es el día completo o medio día (solo si tu jefe lo ha activado) y un comentario si quieres. La solicitud le llega a tu jefe dentro de su menú de Administración, en «Solicitudes»: no hace falta ningún correo. Ahí la aprueba o la rechaza con una nota, y aquí abajo verás su respuesta. Si este aparato todavía no está conectado con tu empresa, la solicitud se guarda aquí y se envía sola en cuanto se conecte; mientras tanto verás el aviso de «pendiente de enviar» y tu jefe aún no podrá verla.</p>
           <div class="campo">
             <label for="vac-desde">Desde</label>
@@ -1143,6 +1152,7 @@
           <button type="button" class="btn-guardar" id="btn-solicitar-vac">Solicitar vacaciones</button>
           <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Mis solicitudes</h3>
           <div id="mis-solicitudes-lista"></div>
+        </div>
         </div>
 
         <button type="button" class="btn-volver-fichar" id="btn-volver-mi-admin">Volver a mi página</button>
@@ -2021,6 +2031,10 @@
         if (!Array.isArray(ajustes.solicitudes)) ajustes.solicitudes = [];
         var mediosRecienGuardado = false;
         var vacRecienEnviada = false;
+        // Último motivo por el que el envío de cada solicitud no salió (por su
+        // id): se enseña en su fila de «Mis solicitudes», junto al botón de
+        // reenviar, en vez de tragar el error en silencio.
+        var solErroresEnvio = {};
         function solicitudesDe(empId) {
           return (ajustes.solicitudes || []).filter(function (s) { return s && s.empleadoId === empId; });
         }
@@ -2431,13 +2445,54 @@
           mias.forEach(function (s) {
             var fila = document.createElement("div");
             fila.className = "sol-fila";
+            var enCola = solicitudEnCola(s.id);
+            var errEnvio = solErroresEnvio[s.id] || "";
             fila.innerHTML = '<div class="sol-cab"><span class="sol-nombre">Vacaciones · ' + esc(textoSolicitudFechas(s)) + '</span>' +
               '<span>' + esc(textoSolicitudDuracion(s)) + '</span>' +
               '<span class="sol-estado ' + esc(s.estado) + '">' + (SOL_ESTADO_TEXTO[s.estado] || s.estado) + '</span></div>' +
-              (solicitudEnCola(s.id) ? '<span><strong>Pendiente de enviar:</strong> todavía no le ha llegado a tu empresa; se enviará sola cuando este aparato se conecte con tu empresa.</span>' : "") +
+              (enCola ? '<span><strong>Pendiente de enviar:</strong> todavía no le ha llegado a tu empresa; se enviará sola cuando este aparato se conecte con tu empresa, o puedes forzar el envío ahora con «Reenviar».</span>' : "") +
+              (errEnvio ? '<span class="sol-error-envio">El último intento no salió: ' + esc(errEnvio) + '</span>' : "") +
               (s.comentario ? '<span>Tu comentario: ' + esc(s.comentario) + '</span>' : "") +
-              (s.notaJefe ? '<span>Respuesta de tu jefe: <strong>' + esc(s.notaJefe) + '</strong></span>' : "");
+              (s.notaJefe ? '<span>Respuesta de tu jefe: <strong>' + esc(s.notaJefe) + '</strong></span>' : "") +
+              ((enCola || s.estado === "pendiente") ?
+                '<div class="sol-botones">' +
+                (enCola ? '<button type="button" class="btn-guardar" data-sol-reenviar>Reenviar</button>' : "") +
+                '<button type="button" class="btn-borrar-emp" data-sol-eliminar>Eliminar</button></div>' : "");
             lista.appendChild(fila);
+            // Reenviar: fuerza la sesión con la empresa y el envío ahora, sin
+            // esperar a que la cola se vacíe sola (que en este aparato podía
+            // no pasar nunca: ver reenviarSolicitud). Al terminar se repinta
+            // la lista: si ha salido, desaparece el «pendiente de enviar»; si
+            // no, la fila enseña el motivo.
+            var btnR = fila.querySelector("[data-sol-reenviar]");
+            if (btnR) {
+              btnR.addEventListener("click", function () {
+                btnR.disabled = true;
+                btnR.textContent = "Enviando…";
+                var btnE2 = fila.querySelector("[data-sol-eliminar]");
+                if (btnE2) btnE2.disabled = true;
+                reenviarSolicitud(s).then(function () {
+                  pintarVacacionesEmpleado();
+                  pintarSolicitudesAdmin();
+                });
+              });
+            }
+            // Eliminar: dos toques, como los demás borrados de la app. Retira
+            // la solicitud de la cola y de esta lista y ya no se envía
+            // después; si ya había llegado a la nube, también se borra allí.
+            var btnE = fila.querySelector("[data-sol-eliminar]");
+            if (btnE) {
+              btnE.addEventListener("click", function () {
+                if (!btnE.classList.contains("armado")) {
+                  btnE.classList.add("armado");
+                  btnE.textContent = "Pulsa otra vez para eliminar";
+                  return;
+                }
+                eliminarSolicitud(s);
+                pintarVacacionesEmpleado();
+                pintarSolicitudesAdmin();
+              });
+            }
           });
         }
         /* ---------- Vacaciones: la sección «Solicitudes» del jefe ----------
@@ -6204,21 +6259,196 @@
           if (!fbAuth || fbUsuario || !empresaRecordada) return;
           try { fbAuth.signInAnonymously().catch(function () {}); } catch (e) {}
         }
+        /* ---------- Por qué la cola no se vaciaba nunca (2026-12-03, segundo
+           diagnóstico, con prueba en perfil limpio) ----------
+           Dos causas juntas, y ninguna era «el teléfono de Pedro»:
+           1) El vaciado exigía sesión de Firebase y empresa activa, pero en
+           el aparato del jefe —que es también el del empleado e1— esa sesión
+           casi nunca existe: el token de Google vive solo en memoria, su
+           renovación en silencio está desactivada a propósito (para que no
+           salte la ventana de Google) y la entrada anónima solo se pide si
+           hay empresa recordada, que en el aparato del jefe nunca se
+           guardaba (él no abre su propio enlace ?empresa=). Sin sesión, la
+           guarda del vaciado devolvía siempre, en silencio, cada 30 s.
+           2) Aun con sesión de empleado activa y los fichajes sincronizando
+           (prueba en perfil limpio, entrando por el enlace de invitación),
+           la escritura en la colección «solicitudes» fallaba una y otra vez
+           (error 500 en consola) mientras la de «records» salía bien, y el
+           catch vacío lo escondía: la solicitud se quedaba en la cola para
+           siempre sin que nadie viera el motivo.
+           Arreglos: el jefe, al activarse en la nube, deja su empresa
+           recordada en su propio aparato (ver activarJefeNube); el envío
+           enseña el motivo cuando falla; hay botón «Reenviar» que fuerza la
+           sesión (anónima, o Google con el gesto del jefe) y el envío; y si
+           la colección «solicitudes» rechaza la escritura, la solicitud viaja
+           de RESPALDO como documento marcado en «records» —la colección que
+           sí acepta los escritos del empleado— y el jefe la recibe por esa
+           misma vía, sin duplicados (mismo id en los dos caminos). */
+        // Clave de «el mismo pedido»: dos solicitudes pendientes con la misma
+        // clave son el mismo ruego creado dos veces (p. ej. pedirlo a las
+        // 22:25 y repetir a las 23:14 porque la primera no salía). Al salir
+        // una, las demás con su clave se retiran y no llegan dos veces.
+        function claveSolicitudDe(sol) {
+          return [sol.empleadoId || "", sol.desde || "", sol.hasta || "",
+            sol.duracion === "medio" ? "medio" : "completo", sol.parte || "",
+            sol.comentario || ""].join("|");
+        }
+        function mensajeErrorSolicitud(e) {
+          var m = String((e && (e.code || e.message)) || "");
+          if (m.indexOf("permission-denied") >= 0) return "la nube de tu empresa no ha aceptado el envío (permiso denegado).";
+          if (m.indexOf("unavailable") >= 0 || m.indexOf("network") >= 0 || m.indexOf("offline") >= 0) return "no hay conexión con la nube de tu empresa ahora mismo.";
+          return "el envío ha fallado; inténtalo otra vez con «Reenviar».";
+        }
+        // Tras enviar una solicitud, retira de la lista y de la cola las
+        // demás pendientes con su misma clave: son el mismo pedido repetido
+        // y la empresa solo debe recibirlo una vez.
+        function retirarDuplicadasEnviadas(sol) {
+          var clave = claveSolicitudDe(sol);
+          var quedan = (ajustes.solicitudes || []).filter(function (o) {
+            if (!o || o.id === sol.id) return true;
+            if (o.estado !== "pendiente" || !solicitudEnCola(o.id)) return true;
+            return claveSolicitudDe(o) !== clave;
+          });
+          if (quedan.length === (ajustes.solicitudes || []).length) return;
+          ajustes.solicitudes = quedan;
+          var ids = {};
+          quedan.forEach(function (o) { if (o && o.id) ids[o.id] = true; });
+          colaSolNube = colaSolNube.filter(function (x) { return x && ids[x.solId]; });
+          guardarColaSolNube();
+          guardarAjustes();
+        }
+        // Ids de solicitudes que el empleado ha eliminado en esta visita: las
+        // fotos de la nube que aún las traigan no las resucitan en la lista.
+        var solEliminadas = {};
+        // Ids que la empresa ya tiene por la vía de respaldo («records»).
+        var solEnRespaldo = {};
+        // Escribe la solicitud en la empresa: primero en su colección
+        // «solicitudes»; si esa escritura es rechazada, de respaldo como
+        // documento marcado «esSolicitud» en «records» (sin campo «fecha»,
+        // para que el espejo de fichajes lo ignore). Mismo id en los dos
+        // caminos: escribir dos veces no duplica nada.
+        function escribirSolicitudNube(sol) {
+          var doc = docSolicitudDe(sol);
+          return refSolicitudes(empresaActual).doc(sol.id).set(doc, { merge: true })
+            .then(function () { return true; })
+            .catch(function (e1) {
+              var docRespaldo = { esSolicitud: true, solId: sol.id, actualizado: Date.now() };
+              for (var k in doc) docRespaldo[k] = doc[k];
+              return refRegistros(empresaActual).doc("sol_" + sol.id).set(docRespaldo, { merge: true })
+                .then(function () { solEnRespaldo[sol.id] = true; return true; })
+                .catch(function () { solErroresEnvio[sol.id] = mensajeErrorSolicitud(e1); return false; });
+            });
+        }
+        // Espera a que este aparato tenga sesión y empresa activa en la nube.
+        function esperarEmpresaActiva(ms) {
+          if (empresaActual && fbUsuario) return Promise.resolve(true);
+          return new Promise(function (resolve) {
+            var hecho = false;
+            var iv = setInterval(function () {
+              if (empresaActual && fbUsuario) { clearInterval(iv); if (!hecho) { hecho = true; resolve(true); } }
+            }, 300);
+            setTimeout(function () { clearInterval(iv); if (!hecho) { hecho = true; resolve(!!(empresaActual && fbUsuario)); } }, ms || 9000);
+          });
+        }
+        // Deja este aparato con sesión de su empresa para poder enviar, o
+        // devuelve false. Como empleado: entrada anónima con la empresa
+        // recordada. Como jefe en su propio aparato (sin empresa recordada
+        // por enlace, pero registrado con Google en este aparato): se pide el
+        // token de Google —solo vale con un gesto del usuario, por eso esto
+        // lo llama el botón «Reenviar» y nunca el reintento automático—.
+        function asegurarSesionParaSolicitudes(conVentanaGoogle) {
+          if (empresaActual && fbUsuario) return Promise.resolve(true);
+          if (!fbAuth || !fbDb) return Promise.resolve(false);
+          if (fbUsuario && !empresaActual && empresaRecordada) activarEmpleadoNube();
+          if (empresaActual && fbUsuario) return Promise.resolve(true);
+          if (empresaRecordada) {
+            try { fbAuth.signInAnonymously().catch(function () {}); } catch (e) {}
+            return esperarEmpresaActiva(9000);
+          }
+          if (conVentanaGoogle && googleRegistrado()) {
+            return asegurarTokenGoogle(false)
+              .then(function () { return googleToken ? nubeEntrarConTokenGoogle(googleToken) : false; })
+              .then(function () { return esperarEmpresaActiva(9000); })
+              .catch(function () { return esperarEmpresaActiva(3000); });
+          }
+          return Promise.resolve(false);
+        }
+        // Reenvío manual de una solicitud pendiente: la pone en la cola, deja
+        // el aparato con sesión de la empresa y la escribe en el momento.
+        // Devuelve true solo si la empresa la ha recibido.
+        function reenviarSolicitud(sol) {
+          if (!sol || !sol.id) return Promise.resolve(false);
+          delete solErroresEnvio[sol.id];
+          encolarSolicitud(sol);
+          return asegurarSesionParaSolicitudes(true).then(function (haySesion) {
+            if (!haySesion || !fbDb || !empresaActual || !fbUsuario) {
+              solErroresEnvio[sol.id] = "este aparato aún no tiene sesión con tu empresa. Si eres el jefe, pulsa «Reenviar» y entra con Google cuando te lo pida; si eres empleado, abre la app desde el enlace o el QR de tu empresa y vuelve a intentarlo.";
+              return false;
+            }
+            return escribirSolicitudNube(sol).then(function (ok) {
+              if (ok) {
+                colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === sol.id); });
+                guardarColaSolNube();
+                delete solErroresEnvio[sol.id];
+                retirarDuplicadasEnviadas(sol);
+              }
+              return ok;
+            });
+          });
+        }
+        // Eliminar una solicitud pendiente: sale de la cola y de la lista en
+        // este aparato y ya no se envía después. Si ya había llegado a la
+        // nube, se borra también allí (por las dos vías) para que al jefe le
+        // desaparezca; sin sesión no hay nada que borrar: nunca llegó.
+        function eliminarSolicitud(sol) {
+          if (!sol || !sol.id) return;
+          solEliminadas[sol.id] = Date.now();
+          delete solEnRespaldo[sol.id];
+          delete solErroresEnvio[sol.id];
+          colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === sol.id); });
+          guardarColaSolNube();
+          ajustes.solicitudes = (ajustes.solicitudes || []).filter(function (o) { return !(o && o.id === sol.id); });
+          guardarAjustes();
+          if (fbDb && fbUsuario && empresaActual) {
+            try { refSolicitudes(empresaActual).doc(sol.id).delete().catch(function () {}); } catch (e) {}
+            try { refRegistros(empresaActual).doc("sol_" + sol.id).delete().catch(function () {}); } catch (e2) {}
+          }
+        }
         function vaciarColaSolicitudes() {
           if (!fbDb || !fbUsuario || !empresaActual) return;
           if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+          var clavesEnviadas = {};
           colaSolNube.slice().forEach(function (item) {
-            if (!item || !item.solId) return;
+            if (!item || !item.solId || !item.doc) return;
             // Una solicitud apuntada sin empresa (creada antes de conectarse)
             // se adopta para la empresa activa en este aparato; una de otra
             // empresa se queda esperando a su empresa.
             if (item.empresa && item.empresa !== empresaActual) return;
-            refSolicitudes(empresaActual).doc(item.solId).set(item.doc, { merge: true }).then(function () {
-              colaSolNube = colaSolNube.filter(function (x) { return !(x && x.huella === item.huella); });
+            // El mismo pedido dos veces en la misma pasada solo sale una:
+            // la copia repetida se retira de la cola y de la lista sin
+            // escribirse, para que la empresa no lo reciba duplicado.
+            var claveItem = claveSolicitudDe(item.doc);
+            if (clavesEnviadas[claveItem]) {
+              colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === item.solId); });
               guardarColaSolNube();
+              ajustes.solicitudes = (ajustes.solicitudes || []).filter(function (o) { return !(o && o.id === item.solId); });
+              guardarAjustes();
+              return;
+            }
+            clavesEnviadas[claveItem] = true;
+            var solItem = { id: item.solId };
+            for (var k in item.doc) solItem[k] = item.doc[k];
+            escribirSolicitudNube(solItem).then(function (ok) {
+              if (!ok) { pintarVacacionesEmpleado(); return; }
+              colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === item.solId); });
+              guardarColaSolNube();
+              delete solErroresEnvio[item.solId];
+              var solOk = null;
+              (ajustes.solicitudes || []).forEach(function (o) { if (o && o.id === item.solId) solOk = o; });
+              if (solOk) retirarDuplicadasEnviadas(solOk);
               pintarVacacionesEmpleado();
               pintarSolicitudesAdmin();
-            }).catch(function () {});
+            });
           });
         }
         // Devuelve una promesa que se resuelve true solo si la nube de la
@@ -6231,11 +6461,15 @@
             intentarSesionAnonimaEmpresa();
             return Promise.resolve(false);
           }
-          return refSolicitudes(empresaActual).doc(sol.id).set(docSolicitudDe(sol), { merge: true }).then(function () {
-            colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === sol.id); });
-            guardarColaSolNube();
-            return true;
-          }).catch(function () { return false; });
+          return escribirSolicitudNube(sol).then(function (ok) {
+            if (ok) {
+              colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === sol.id); });
+              guardarColaSolNube();
+              delete solErroresEnvio[sol.id];
+              retirarDuplicadasEnviadas(sol);
+            }
+            return ok;
+          });
         }
         function nubeGuardarNombreEmpresa(nombre) {
           if (!fbDb || !modoJefeNube || !empresaActual) return;
@@ -6404,6 +6638,7 @@
           (ajustes.solicitudes || []).forEach(function (s) { if (s && s.id) porId[s.id] = s; });
           snap.forEach(function (d) {
             var r = d.data() || {};
+            if (solEliminadas[d.id]) return;
             enNube[d.id] = true;
             porId[d.id] = {
               id: d.id,
@@ -6422,11 +6657,59 @@
           });
           ajustes.solicitudes = Object.keys(porId).map(function (k) { return porId[k]; });
           guardarAjustes();
-          ajustes.solicitudes.forEach(function (s) { if (!enNube[s.id]) nubeGuardarSolicitud(s); });
+          ajustes.solicitudes.forEach(function (s) { if (!enNube[s.id] && !solEnRespaldo[s.id]) nubeGuardarSolicitud(s); });
           pintarSolicitudesAdmin();
           var vistaEmpAdmin = document.getElementById("vista-empleado-admin");
           if (vistaEmpAdmin && !vistaEmpAdmin.hidden) pintarVacacionesEmpleado();
           pintar();
+        }
+        /* Solicitudes que llegaron por la vía de respaldo: documentos
+           marcados «esSolicitud» dentro de «records» (la colección que sí
+           acepta los escritos del empleado). Se fusionan con las de la
+           colección «solicitudes» por su mismo id —manda la versión ya
+           respondida— y salen de la cola de envío: ya están en la empresa.
+           El espejo de fichajes ignora estos documentos porque no llevan
+           campo «fecha». */
+        function aplicarSolicitudesRespaldo(snap) {
+          var porId = {};
+          (ajustes.solicitudes || []).forEach(function (s) { if (s && s.id) porId[s.id] = s; });
+          var cambio = false;
+          snap.forEach(function (d) {
+            var r = d.data() || {};
+            if (r.esSolicitud !== true || !r.solId || solEliminadas[r.solId]) return;
+            solEnRespaldo[r.solId] = true;
+            var entrante = {
+              id: r.solId,
+              empleadoId: r.empleadoId || "",
+              empleadoNombre: r.empleadoNombre || "",
+              desde: r.desde || "",
+              hasta: r.hasta || "",
+              duracion: r.duracion === "medio" ? "medio" : "completo",
+              parte: r.parte || "",
+              comentario: r.comentario || "",
+              estado: r.estado || "pendiente",
+              notaJefe: r.notaJefe || "",
+              creadaEn: r.creadaEn || 0,
+              respondidaEn: r.respondidaEn || 0
+            };
+            var previa = porId[r.solId];
+            if (!previa || (previa.estado === "pendiente" && entrante.estado !== "pendiente") || (entrante.respondidaEn || 0) > (previa.respondidaEn || 0)) {
+              porId[r.solId] = entrante;
+              cambio = true;
+            }
+            if (solicitudEnCola(r.solId)) {
+              colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === r.solId); });
+              guardarColaSolNube();
+              delete solErroresEnvio[r.solId];
+              cambio = true;
+            }
+          });
+          if (!cambio) return;
+          ajustes.solicitudes = Object.keys(porId).map(function (k) { return porId[k]; });
+          guardarAjustes();
+          pintarSolicitudesAdmin();
+          var vistaEmpAdmin = document.getElementById("vista-empleado-admin");
+          if (vistaEmpAdmin && !vistaEmpAdmin.hidden) pintarVacacionesEmpleado();
         }
         /* El archivo en Drive lo escribe solo el aparato del jefe: cuando la nube le trae
            registros nuevos o cambiados (por su id, sin duplicar), los guarda en la hoja
@@ -6459,6 +6742,7 @@
           nubeSubs.push(refEmpleados(uid).onSnapshot(aplicarEmpleadosNube, function () {}));
           nubeSubs.push(refRegistros(uid).onSnapshot(aplicarRegistrosNube, function () {}));
           nubeSubs.push(refSolicitudes(uid).onSnapshot(aplicarSolicitudesNube, function () {}));
+          nubeSubs.push(refRegistros(uid).onSnapshot(aplicarSolicitudesRespaldo, function () {}));
           nubeSubs.push(refEmpresa(uid).onSnapshot(function (doc) {
             if (!doc.exists) { nubeGuardarAjustesEmpresa(); return; }
             var d = doc.data() || {};
@@ -6504,6 +6788,8 @@
           // respuesta del jefe (aprobada o rechazada, con su nota) en cuanto
           // el jefe la pulsa en su Administración.
           nubeSubs.push(refSolicitudes(empresaId).onSnapshot(aplicarSolicitudesNube, function () {}));
+          // Y las que viajen de respaldo dentro de «records», por la misma vía.
+          nubeSubs.push(refRegistros(empresaId).onSnapshot(aplicarSolicitudesRespaldo, function () {}));
           // El documento de la empresa también: trae su nombre y los ajustes
           // de empresa del jefe (cierre automático y medios días), para que
           // este aparato los aplique igual que el del jefe. Sin esta
@@ -6588,6 +6874,17 @@
           if (empresaActual === user.uid && modoJefeNube) { vaciarColaNube(); vaciarColaSolicitudes(); if (ajustes.ajustesEmpresaPendientes === true) nubeGuardarAjustesEmpresa(); return; }
           empresaActual = user.uid;
           modoJefeNube = true;
+          // Este aparato deja recordada su propia empresa, como si hubiera
+          // llegado por su enlace: así, en cargas siguientes sin sesión de
+          // jefe (el token de Google vive solo en memoria y su renovación en
+          // silencio está desactivada), el aparato puede entrar anónimo como
+          // aparato de su empresa y la cola de solicitudes se vacía igual.
+          // Sin esto, en el teléfono del jefe —que es también el del
+          // empleado— la cola no se vaciaba nunca por falta de sesión.
+          if (empresaRecordada !== user.uid) {
+            empresaRecordada = user.uid;
+            try { localStorage.setItem(CLAVE_EMPRESA_NUBE, user.uid); } catch (e) {}
+          }
           // Al entrar el jefe se envía lo que hubiera quedado pendiente: un
           // cambio de ajustes de empresa hecho sin sesión (solo con el PIN)
           // sale ahora hacia la nube de la empresa.
