@@ -1394,6 +1394,32 @@
         </div>
         </div>
 
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-cierre"><span>Cierre automático de jornada</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-cierre" hidden>
+        <div class="tarjeta" style="margin-top:0;">
+          <p style="margin:0 0 12px; font-size:18px;"><strong>Esto lo eliges tú, el administrador.</strong> Es una opción: viene desactivada y solo se pone en marcha si la activas aquí. El empleado no puede cambiarla.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Si la activas</strong>, cuando un empleado completa las horas que le tocan ese día —las de su horario, o si no tiene horario, las de su contrato— su jornada se cierra sola en esa hora exacta, como si hubiera pulsado «Salir». En su lista de fichajes del día quedará escrito <strong>«Salida automática»</strong> con esa hora, para que se vea que el cierre lo hizo el sistema y no el empleado.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>El cierre lo hace el mismo aparato que registró la entrada de ese día</strong>: si la entrada fue en el móvil del empleado, la cierra ese móvil; si fue en la tablet del local, la cierra esa tablet. Ningún servidor ni otro aparato puede cerrar su jornada. La app reconoce el aparato, no la IP: en un móvil la IP cambia sola al pasar de wifi a datos, pero el aparato sigue siendo el mismo.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Si ese aparato está apagado o con la app cerrada</strong> cuando se cumplen las horas, no pasa nada: al abrir la app, la jornada se cierra con la hora exacta en que se cumplieron las horas, no con la hora de abrirla.</p>
+          <p class="pin-ayuda"><strong>Las horas de más no se borran nunca.</strong> El cierre automático cierra la jornada a su hora, pero no recorta nada: si el empleado sigue trabajando después, que pulse «Entrar» otra vez y ese tiempo se suma como <strong>horas extra</strong>, que verás abajo y en «El equipo hoy». El registro queda completo, tal y como ha pasado.</p>
+          <div class="modo-lista" id="cierre-lista">
+            <button type="button" class="modo-opcion cierre-opcion" data-cierre-val="si" aria-pressed="false">
+              <span class="modo-nombre">Cierre automático activado</span>
+              <span class="modo-desc">Al cumplirse las horas que tocan cada día, la jornada se cierra sola desde el mismo aparato que dio la entrada, y queda marcada como «Salida automática».</span>
+              <span class="modo-estado">Pulsa para usarlo</span>
+            </button>
+            <button type="button" class="modo-opcion cierre-opcion" data-cierre-val="no" aria-pressed="true">
+              <span class="modo-nombre">Cierre automático desactivado</span>
+              <span class="modo-desc">Como hasta ahora: cada jornada se cierra solo cuando el empleado pulsa «Salir».</span>
+              <span class="modo-estado">En uso</span>
+            </button>
+          </div>
+          <p class="form-ok" id="cierre-ok" role="status"></p>
+          <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Hoy: horas, cierres automáticos y horas extra</h3>
+          <div id="cierre-admin-lista"></div>
+        </div>
+        </div>
+
         <button type="button" class="reiniciar" id="btn-reiniciar">Borrar datos de prueba</button>
         <p class="nota-final">Al borrar, se eliminan todos los fichajes guardados en este dispositivo, para empezar de cero. Los empleados y el PIN se quedan como están.</p>
       </section>
@@ -1476,6 +1502,21 @@
         }
         function guardarAjustes() {
           try { localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(ajustes)); return true; } catch (e) { return false; }
+        }
+        /* ---------- Identidad de este aparato ----------
+           El cierre automático de jornada lo tiene que hacer el MISMO aparato que
+           registró la entrada ese día, como si el empleado hubiera pulsado «Salir»
+           en ese aparato. La IP no sirve para eso: en un móvil cambia sola al pasar
+           de wifi a datos. Lo que identifica al aparato es esta marca, que la app
+           guarda en el propio aparato la primera vez y no sale de él: cada entrada
+           queda sellada con la marca del aparato que la hizo, y solo ese aparato
+           puede cerrarla automáticamente. */
+        var CLAVE_DISPOSITIVO = "control-horario-dispositivo-v1";
+        var dispositivoId = "";
+        try { dispositivoId = localStorage.getItem(CLAVE_DISPOSITIVO) || ""; } catch (eDisp) {}
+        if (!dispositivoId) {
+          dispositivoId = "aparato-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e9).toString(36);
+          try { localStorage.setItem(CLAVE_DISPOSITIVO, dispositivoId); } catch (eDisp2) {}
         }
         // Datos de la empresa (nombre y logo): pueden no existir en datos guardados antiguos.
         if (!ajustes.empresa || typeof ajustes.empresa !== "object") ajustes.empresa = { nombre: "", logo: "" };
@@ -1623,6 +1664,18 @@
         ajustes.puntos.metaMensual = (isNaN(metaIni) || metaIni <= 0 || metaIni > 100000) ? 200 : metaIni;
         if (typeof ajustes.puntos.recompensa !== "string") ajustes.puntos.recompensa = "";
         var puntosRecienGuardados = false;
+        // Cierre automático de jornada: opción SOLO del administrador
+        // (Administración → «Cierre automático de jornada»), opcional y apagada
+        // por defecto. Si el jefe la activa, cuando las horas trabajadas de un
+        // día llegan a las que tocan ese día (horario o horas de contrato), la
+        // jornada se cierra sola en esa hora exacta, desde el mismo aparato que
+        // registró la entrada, y queda marcada como «Salida automática». Las
+        // horas de más nunca se recortan: si el empleado sigue trabajando,
+        // vuelve a pulsar «Entrar» y ese tiempo se suma como horas extra,
+        // visibles para el jefe en Administración.
+        if (!ajustes.cierreAuto || typeof ajustes.cierreAuto !== "object") ajustes.cierreAuto = {};
+        if (typeof ajustes.cierreAuto.activo !== "boolean") ajustes.cierreAuto.activo = false;
+        var cierreRecienGuardado = false;
         function objetivoMinutosFecha(emp, claveFecha) {
           var partes = String(claveFecha).split("-");
           if (partes.length !== 3) return Math.round(horasContratoDe(emp) * 60);
@@ -1638,7 +1691,7 @@
           var hayEntrada = false, haySalida = false;
           eventos.forEach(function (e) {
             if (e.tipo === "entrada") hayEntrada = true;
-            if (e.tipo === "salida") haySalida = true;
+            if (e.tipo === "salida" || e.tipo === "salida_auto") haySalida = true;
           });
           if (!hayEntrada || !haySalida) return false;
           var trabajado = trabajadoMs(eventos, eventos[eventos.length - 1].t);
@@ -1757,7 +1810,7 @@
           for (var i = 0; i < eventos.length; i++) {
             var e = eventos[i];
             if (e.tipo === "entrada" || e.tipo === "volver") inicio = e.t;
-            else if ((e.tipo === "pausa" || e.tipo === "salida") && inicio !== null) { total += e.t - inicio; inicio = null; }
+            else if ((e.tipo === "pausa" || e.tipo === "salida" || e.tipo === "salida_auto") && inicio !== null) { total += e.t - inicio; inicio = null; }
           }
           if (inicio !== null) total += ahora - inicio;
           return total;
@@ -1779,7 +1832,7 @@
           for (var i = 0; i < eventos.length; i++) {
             var e = eventos[i];
             if (e.tipo === "entrada" || e.tipo === "volver") { if (inicio === null) inicio = e.t; }
-            else if ((e.tipo === "pausa" || e.tipo === "salida") && inicio !== null) {
+            else if ((e.tipo === "pausa" || e.tipo === "salida" || e.tipo === "salida_auto") && inicio !== null) {
               tramos.push({ inicio: inicio, fin: e.t, ms: e.t - inicio, abierto: false });
               inicio = null;
             }
@@ -1897,7 +1950,7 @@
           return min;
         }
 
-        var ETIQUETAS = { entrada: "Entrada", pausa: "Pausa", volver: "Vuelta de la pausa", salida: "Salida" };
+        var ETIQUETAS = { entrada: "Entrada", pausa: "Pausa", volver: "Vuelta de la pausa", salida: "Salida", salida_auto: "Salida automática" };
         var ESTADO_TEXTO = { dentro: "Dentro", pausa: "En pausa", fuera: "Fuera" };
 
         function fichar(tipo) {
@@ -1907,7 +1960,9 @@
           var clave = hoyClave();
           if (!datos[id][clave]) datos[id][clave] = [];
           var ahora = Date.now();
-          datos[id][clave].push({ tipo: tipo, t: ahora });
+          // Cada fichaje queda sellado con la marca de este aparato: así el cierre
+          // automático de ese día solo lo puede hacer el aparato que dio la entrada.
+          datos[id][clave].push({ tipo: tipo, t: ahora, aparato: dispositivoId });
           guardarFichajes();
           // Con nube: el registro del día va a Firestore (o a la cola si no hay internet),
           // y es el aparato del jefe el que lo archiva en Drive al verlo llegar.
@@ -1921,6 +1976,121 @@
           if (tipo === "volver")  mensaje = "✔ Vuelta registrada a las " + h + ". Ya estás dentro otra vez.";
           if (tipo === "salida")  mensaje = "✔ Salida registrada a las " + h + ". Hoy has trabajado " + duracionTexto(trabajadoMs(eventosDe(id))) + ". ¡Buen descanso!";
           pintar();
+        }
+
+        /* ---------- Cierre automático de jornada ----------
+           Solo actúa si el administrador lo ha activado en Administración →
+           «Cierre automático de jornada» (por defecto está desactivado).
+           Cuando las horas trabajadas de un día llegan a las que tocan ese día,
+           se añade una «salida_auto» en la hora EXACTA en que se cumplieron,
+           como si el empleado hubiera pulsado «Salir» en ese momento:
+           - El cierre lo hace este aparato SOLO si fue este aparato el que
+             registró la entrada de ese día (la entrada lleva su marca). Un
+             servidor u otro aparato nunca cierran la jornada de nadie.
+           - Si este aparato estaba apagado o con la app cerrada a esa hora, el
+             cierre se escribe al abrirla, pero con la hora exacta en que se
+             cumplieron las horas, no con la hora de abrirla. Por eso también
+             se revisan los días anteriores que quedaran abiertos.
+           - Nada se recorta: lo trabajado hasta el cierre queda tal cual, y si
+             el empleado sigue trabajando después, vuelve a pulsar «Entrar» y
+             ese tiempo se suma como horas extra, visibles para el jefe. */
+        function instanteCierreAuto(eventos, objetivoMs) {
+          var acumulado = 0, inicio = null, ultimaParada = null;
+          for (var i = 0; i < eventos.length; i++) {
+            var e = eventos[i];
+            if (e.tipo === "entrada" || e.tipo === "volver") { if (inicio === null) inicio = e.t; }
+            else if (e.tipo === "pausa") {
+              if (inicio !== null) { acumulado += e.t - inicio; inicio = null; }
+              ultimaParada = e.t;
+            } else if (e.tipo === "salida" || e.tipo === "salida_auto") {
+              if (inicio !== null) { acumulado += e.t - inicio; inicio = null; }
+            }
+          }
+          if (inicio !== null) {
+            // Tramo en curso: la hora exacta es el inicio del tramo más lo que
+            // faltaba para cumplir el objetivo cuando empezó el tramo.
+            if (acumulado >= objetivoMs) return inicio;
+            return inicio + (objetivoMs - acumulado);
+          }
+          // En pausa con las horas ya cumplidas: la jornada terminó cuando paró.
+          if (acumulado >= objetivoMs && ultimaParada !== null) return ultimaParada;
+          return null;
+        }
+        function revisarCierresAutomaticos() {
+          if (!ajustes.cierreAuto || ajustes.cierreAuto.activo !== true) return false;
+          var haCerrado = false;
+          ajustes.empleados.forEach(function (emp) {
+            var porDia = datos[emp.id];
+            if (!porDia) return;
+            Object.keys(porDia).forEach(function (claveFecha) {
+              var eventos = porDia[claveFecha];
+              if (!eventos || !eventos.length) return;
+              if (estadoDe(eventos) === "fuera") return;
+              // La regla del mismo aparato: si la entrada de ese día lleva la
+              // marca de otro aparato, este no puede cerrarla. Las entradas
+              // antiguas, sin marca, las cierra el aparato que las revise.
+              var entradaEv = null;
+              for (var i = 0; i < eventos.length; i++) { if (eventos[i].tipo === "entrada") { entradaEv = eventos[i]; break; } }
+              if (entradaEv && entradaEv.aparato && entradaEv.aparato !== dispositivoId) return;
+              var objetivoMs = objetivoMinutosFecha(emp, claveFecha) * 60000;
+              if (trabajadoMs(eventos) < objetivoMs) return;
+              var cierreT = instanteCierreAuto(eventos, objetivoMs);
+              if (cierreT === null) return;
+              var ultimoT = eventos[eventos.length - 1].t;
+              if (cierreT < ultimoT) cierreT = ultimoT;
+              if (cierreT > Date.now()) cierreT = Date.now();
+              eventos.push({ tipo: "salida_auto", t: cierreT, aparato: dispositivoId, automatico: true });
+              haCerrado = true;
+              // El registro del día se sincroniza como cualquier fichaje.
+              if (empresaActual) nubeEnviarRegistro(emp.id, claveFecha);
+              else googleTrasFichaje();
+              if (claveFecha === hoyClave() && emp.id === empleadoActual) {
+                mensaje = "✔ Jornada cerrada automáticamente a las " + horaTexto(cierreT) + ": has completado las " + duracionTexto(objetivoMs) + " que te tocaban hoy. Si sigues trabajando, pulsa «Entrar» otra vez y ese tiempo contará como horas extra.";
+              }
+            });
+          });
+          if (haCerrado) guardarFichajes();
+          return haCerrado;
+        }
+        function pintarCierreAdmin() {
+          var ops = document.querySelectorAll(".cierre-opcion");
+          for (var i = 0; i < ops.length; i++) {
+            var activa = (ops[i].getAttribute("data-cierre-val") === "si") === (ajustes.cierreAuto.activo === true);
+            ops[i].classList.toggle("activa", activa);
+            ops[i].setAttribute("aria-pressed", activa ? "true" : "false");
+            var est = ops[i].querySelector(".modo-estado");
+            if (est) est.textContent = activa ? "En uso" : "Pulsa para usarlo";
+          }
+          var okEl = document.getElementById("cierre-ok");
+          if (okEl) {
+            okEl.textContent = cierreRecienGuardado
+              ? (ajustes.cierreAuto.activo ? "✔ Guardado: el cierre automático está activado" : "✔ Guardado: el cierre automático está desactivado")
+              : "";
+            okEl.className = "form-ok" + (cierreRecienGuardado ? " visible" : "");
+          }
+          var lista = document.getElementById("cierre-admin-lista");
+          if (!lista) return;
+          if (!ajustes.empleados.length) {
+            lista.innerHTML = '<p class="vacio">Todavía no hay empleados: cuando alguien fiche, aquí verás sus horas de hoy, sus horas extra y si su jornada se ha cerrado automáticamente.</p>';
+            return;
+          }
+          lista.innerHTML = "";
+          ajustes.empleados.forEach(function (emp) {
+            var eventos = eventosDe(emp.id);
+            var estado = estadoDe(eventos);
+            var trabajado = trabajadoMs(eventos);
+            var objetivoMs = objetivoMinutosHoy(emp) * 60000;
+            var extraMs = trabajado - objetivoMs;
+            var autoEv = null;
+            eventos.forEach(function (e) { if (e.tipo === "salida_auto") autoEv = e; });
+            var fila = document.createElement("div");
+            fila.className = "puntos-fila";
+            fila.innerHTML = '<span class="puntos-fila-nombre">' + esc(emp.nombre) + '</span>' +
+              '<span>' + ESTADO_TEXTO[estado] + ' · <strong>' + duracionTexto(trabajado) + '</strong> de ' + duracionTexto(objetivoMs) + '</span>' +
+              (autoEv ? '<span>Cierre automático hoy a las <strong>' + horaTexto(autoEv.t) + '</strong></span>' : "") +
+              (extraMs >= 60000 ? '<span>Horas extra hoy: <strong>' + duracionTexto(extraMs) + '</strong></span>' : "");
+            lista.appendChild(fila);
+          });
         }
 
         /* ---------- Vista empleado ---------- */
@@ -2148,6 +2318,14 @@
             } else {
               registros = '<p class="vacio">Sin fichajes hoy.</p>';
             }
+            var trabajadoHoyMs = trabajadoMs(eventos);
+            var objetivoHoyMs = objetivoMinutosHoy(emp) * 60000;
+            var extraHoyMs = trabajadoHoyMs - objetivoHoyMs;
+            var autoEvHoy = null;
+            eventos.forEach(function (e) { if (e.tipo === "salida_auto") autoEvHoy = e; });
+            var cierreTxt = "";
+            if (autoEvHoy) cierreTxt += '<div>Cierre automático: <strong>' + horaTexto(autoEvHoy.t) + '</strong></div>';
+            if (extraHoyMs >= 60000) cierreTxt += '<div>Horas extra hoy: <strong>' + duracionTexto(extraHoyMs) + '</strong></div>';
             var tramosTxt = "";
             if (ajustes.vistaJornada === "tramos") {
               var trs = tramosDeEventos(eventos);
@@ -2162,7 +2340,7 @@
               '<span class="sello-mini ' + estado + '">' + ESTADO_TEXTO[estado] + '</span></div>' +
               '<div class="datos">' +
               '<div>Entrada: <strong>' + (entrada ? horaTexto(entrada.t) : "—") + '</strong></div>' +
-              '<div>Horas de hoy: <strong>' + duracionTexto(trabajadoMs(eventos)) + '</strong></div>' + tramosTxt +
+              '<div>Horas de hoy: <strong>' + duracionTexto(trabajadoMs(eventos)) + '</strong></div>' + cierreTxt + tramosTxt +
               '<div>Puesto: <strong>' + esc(emp.puesto) + '</strong></div>' +
               '<div>Contrato: <strong>' + horasTexto(horasContratoDe(emp)) + ' al día</strong></div>' +
               '<div>Horario de hoy: <strong>' + (segsHoy.length ? resumenSegmentos(segsHoy) : "Sin horario") + '</strong></div>' +
@@ -2551,6 +2729,7 @@
           pintarModoJornada();
           pintarPuesto();
           pintarPuntosAdmin();
+          pintarCierreAdmin();
           if (!hayFocoEnAdmin()) pintarEmpleadosAdmin();
         }
 
@@ -2579,7 +2758,7 @@
           document.getElementById("btn-quitar-logo").style.display = (logoMostrar || ajustes.empresa.logo) ? "" : "none";
         }
 
-        function pintar() { pintarQR(); pintarPortadaEmpresa(); pintarEmpleado(); if (desbloqueado) pintarAdmin(); }
+        function pintar() { revisarCierresAutomaticos(); pintarQR(); pintarPortadaEmpresa(); pintarEmpleado(); if (desbloqueado) pintarAdmin(); }
 
         /* ---------- Vistas y puerta con PIN ---------- */
         function empleadoDentro() {
@@ -3311,7 +3490,7 @@
             var entrada = "", salida = "", pausas = [], pausaDesde = null;
             evs.forEach(function (e) {
               if (e.tipo === "entrada" && !entrada) entrada = horaTexto(e.t);
-              if (e.tipo === "salida") salida = horaTexto(e.t);
+              if (e.tipo === "salida" || e.tipo === "salida_auto") salida = horaTexto(e.t);
               if (e.tipo === "pausa") pausaDesde = e.t;
               if (e.tipo === "volver" && pausaDesde !== null) { pausas.push(horaTexto(pausaDesde) + "–" + horaTexto(e.t)); pausaDesde = null; }
             });
@@ -4006,7 +4185,7 @@
         }
         // [/xlsx]
 
-        var ETIQUETAS_EXPORT = { entrada: "Entrada", pausa: "Pausa", volver: "Volver", salida: "Salida" };
+        var ETIQUETAS_EXPORT = { entrada: "Entrada", pausa: "Pausa", volver: "Volver", salida: "Salida", salida_auto: "Salida automática" };
         function fechaLegible(clave) {
           var p = String(clave).split("-");
           return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : clave;
@@ -4229,6 +4408,24 @@
         });
         pintarPuntosAdmin();
 
+        /* ---------- Cierre automático: solo lo cambia el administrador ---------- */
+        var cierreOps = document.querySelectorAll(".cierre-opcion");
+        for (var co = 0; co < cierreOps.length; co++) {
+          (function (btn) {
+            btn.addEventListener("click", function () {
+              ajustes.cierreAuto.activo = btn.getAttribute("data-cierre-val") === "si";
+              guardarAjustes();
+              cierreRecienGuardado = true;
+              pintarCierreAdmin();
+              // Al activarlo, pintar() revisa al momento las jornadas abiertas de
+              // este aparato: las que ya hayan cumplido sus horas se cierran ahora,
+              // con la hora exacta en que las cumplieron.
+              pintar();
+            });
+          })(cierreOps[co]);
+        }
+        pintarCierreAdmin();
+
         function reloj() {
           var texto = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
           document.getElementById("reloj").textContent = texto;
@@ -4240,6 +4437,10 @@
         // y las horas de hoy. Solo se tocan esos textos, no se repinta la pantalla.
         setInterval(function () {
           reloj();
+          // El cierre automático se revisa cada segundo: en cuanto se cumplen
+          // las horas, la jornada se cierra en esa hora exacta, sin esperar a
+          // que nadie toque nada. Si ha cerrado algo, se repinta la pantalla.
+          if (revisarCierresAutomaticos()) { pintar(); return; }
           var emp = empleadoPorId(empleadoActual);
           var zona = document.getElementById("fichar-zona");
           if (emp && zona && !zona.hidden && fichajeId === emp.id && !cambiandoPin) {
@@ -4249,6 +4450,16 @@
           }
         }, 1000);
         setInterval(pintar, 30000);
+        // Al volver a la app (estaba apagada, cerrada o en segundo plano), se
+        // revisa el cierre automático: si las horas se cumplieron mientras
+        // tanto, la jornada se cierra ahora, con la hora exacta en que se
+        // cumplieron, no con la hora de volver.
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden && revisarCierresAutomaticos()) pintar();
+        });
+        window.addEventListener("focus", function () {
+          if (revisarCierresAutomaticos()) pintar();
+        });
         /* ================= Nube en vivo (Firebase) =================
            Los datos viven en Firestore, en companies/{uid del jefe}: el documento de la
            empresa (su nombre) y las subcolecciones employees y records. El jefe entra con
@@ -4338,7 +4549,7 @@
           var entrada = 0, salida = 0, pausas = [], pausaDesde = null;
           eventos.forEach(function (e) {
             if (e.tipo === "entrada" && !entrada) entrada = e.t;
-            if (e.tipo === "salida") salida = e.t;
+            if (e.tipo === "salida" || e.tipo === "salida_auto") salida = e.t;
             if (e.tipo === "pausa") pausaDesde = e.t;
             if (e.tipo === "volver" && pausaDesde !== null) { pausas.push({ desde: pausaDesde, hasta: e.t }); pausaDesde = null; }
           });
