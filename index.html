@@ -3699,6 +3699,13 @@
         function suscribirEmpleado(empresaId) {
           soltarSubsNube();
           nubeSubs.push(refEmpleados(empresaId).onSnapshot(aplicarEmpleadosNube, function () {}));
+          // Los registros también: sin esta suscripción el aparato del empleado solo
+          // veía los fichajes guardados en su propio almacenamiento local. En un
+          // aparato nuevo (o tras reinstalar) la entrada ya estaba en Firestore,
+          // pero nunca llegaba a la pantalla: salía «Fuera» y sin la entrada de hoy.
+          // Con la suscripción, aplicarRegistrosNube reconstruye el estado desde la
+          // nube y el empleado ve «Dentro» en cualquier aparato.
+          nubeSubs.push(refRegistros(empresaId).onSnapshot(aplicarRegistrosNube, function () {}));
           vaciarColaNube();
         }
         /* Datos de un empleado local para subirlo a la nube: el PIN en claro solo se
