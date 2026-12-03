@@ -1125,8 +1125,15 @@
           </div>
           <p class="reg-info" id="reg-info" role="status"></p>
           <div class="acciones">
-            <button type="button" class="fichar entrar" id="btn-excel">Descargar en Excel<small>Archivo con fecha, empleado, tipo de fichaje y hora</small></button>
-            <button type="button" class="fichar" id="btn-csv">Descargar en CSV<small>El mismo contenido, para Google Sheets</small></button>
+            <button type="button" class="fichar entrar" id="btn-excel">Descargar en Excel<small>Archivo con fecha, empleado, tipo de fichaje y hora, y los puntos negativos del periodo con su descuento del extra</small></button>
+            <button type="button" class="fichar" id="btn-csv">Descargar en CSV<small>El mismo contenido, para Google Sheets, con los puntos negativos y el descuento del extra</small></button>
+          </div>
+          <h3 style="margin:30px 0 6px; font-size:22px; font-weight:600;">Informe de retrasos</h3>
+          <p class="pin-ayuda" style="margin-bottom:6px;">Por cada empleado: cuántas veces ha llegado tarde en las fechas de arriba, cuántos minutos tarde cada vez y el total de minutos. Llegar tarde es fichar la primera entrada más de 5 minutos después de la hora de entrada de su horario; sin horario ese día no se puede saber y no cuenta. Este informe es solo para ti, el administrador: el empleado no lo ve.</p>
+          <div id="informe-retrasos-lista"></div>
+          <div class="acciones" style="margin-top:14px;">
+            <button type="button" class="fichar entrar" id="btn-retrasos-excel">Descargar informe de retrasos en Excel<small>Una fila por llegada tarde, con los minutos de cada vez, y el resumen por empleado</small></button>
+            <button type="button" class="fichar" id="btn-retrasos-csv">Descargar informe de retrasos en CSV<small>El mismo informe, para Google Sheets</small></button>
           </div>
           <div class="campo" style="margin-top:22px;">
             <label for="reg-correo">Correo al que enviar</label>
@@ -1415,17 +1422,32 @@
 
           <h3 style="margin:30px 0 6px; font-size:22px; font-weight:600;">Puntos negativos: descontar del extra</h3>
           <p class="pin-ayuda" style="margin-bottom:6px;">Es la opción al revés de los puntos de arriba. Igual que se ganan puntos por completar la jornada, se pueden <strong>quitar puntos por lo contrario</strong>: llegar tarde, no completar las horas del día o no fichar. Tú decides cuántos puntos quita cada motivo, como ya decides cuántos da la jornada completa.</p>
-          <p class="pin-ayuda" style="margin-bottom:6px;">Esos puntos negativos se convierten en euros y se descuentan <strong>solo del extra</strong> que definas abajo. Cada empleado ve en su pantalla sus puntos negativos y lo que se le descuenta, y aquí abajo verás, por empleado, el total a descontar del extra este mes.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;">Esos puntos negativos se convierten en euros y se descuentan <strong>solo del extra</strong> que definas abajo. Aquí abajo verás, por empleado, el total a descontar del extra este mes. <strong>El empleado, por defecto, no ve sus puntos negativos</strong>: solo los verá en su pantalla si activas la opción «El empleado puede ver sus puntos negativos» de más abajo, cuando decidas usarla.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;">Los puntos negativos del periodo y el descuento del extra que corresponde a cada empleado también salen en la exportación de Registros, en las columnas «Puntos negativos del periodo» y «Descuento del extra» del Excel y del CSV.</p>
           <div class="aviso-extra"><strong>Importante: el descuento es solo sobre un extra o bonus voluntario que tu empresa haya definido</strong> —por ejemplo, el bonus de puntualidad—. <strong>Nunca se descuenta del salario base</strong>: ni esta app ni estos puntos tocan el sueldo. Si no hay extra definido, no pongas puntos negativos.</div>
           <div class="modo-lista" id="puntos-neg-lista">
             <button type="button" class="modo-opcion puntos-neg-opcion" data-puntos-neg-val="si" aria-pressed="false">
               <span class="modo-nombre">Puntos negativos activados</span>
-              <span class="modo-desc">Cada empleado ve sus puntos negativos del mes y lo que descuentan de su extra, y aquí ves el total a descontar a cada uno.</span>
+              <span class="modo-desc">Se calculan los puntos negativos de cada empleado y aquí ves el total a descontar a cada uno. Que el empleado los vea o no en su pantalla lo decide la opción de visibilidad de justo debajo.</span>
               <span class="modo-estado">Pulsa para usarlo</span>
             </button>
             <button type="button" class="modo-opcion puntos-neg-opcion" data-puntos-neg-val="no" aria-pressed="true">
               <span class="modo-nombre">Puntos negativos desactivados</span>
               <span class="modo-desc">Nadie pierde puntos: solo cuentan los positivos de arriba.</span>
+              <span class="modo-estado">En uso</span>
+            </button>
+          </div>
+          <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">¿Lo ve el empleado?</h3>
+          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Por defecto, el empleado no conoce sus puntos negativos</strong>: en su pantalla no aparece nada de puntos negativos, ni el número ni el descuento. Enciende esta opción solo cuando decidas usarla con el equipo: a partir de ese momento, y solo si los puntos negativos están activados, cada empleado verá en su pantalla sus puntos negativos del mes y lo que se le descuenta del extra. Tú, en Administración, los ves siempre.</p>
+          <div class="modo-lista" id="puntos-vis-lista">
+            <button type="button" class="modo-opcion puntos-vis-opcion" data-puntos-vis-val="si" aria-pressed="false">
+              <span class="modo-nombre">El empleado puede ver sus puntos negativos</span>
+              <span class="modo-desc">Cada empleado ve en su pantalla sus puntos negativos del mes y el descuento de su extra.</span>
+              <span class="modo-estado">Pulsa para usarlo</span>
+            </button>
+            <button type="button" class="modo-opcion puntos-vis-opcion" data-puntos-vis-val="no" aria-pressed="true">
+              <span class="modo-nombre">El empleado no ve sus puntos negativos</span>
+              <span class="modo-desc">Como por defecto: en la pantalla del empleado no aparece nada de puntos negativos. Solo los ves tú, aquí en Administración, y en la exportación de Registros.</span>
               <span class="modo-estado">En uso</span>
             </button>
           </div>
@@ -1745,6 +1767,12 @@
         // como tope: NUNCA del salario base. Se calculan de los fichajes,
         // igual que los positivos; no se guardan aparte.
         if (typeof ajustes.puntos.negActivo !== "boolean") ajustes.puntos.negActivo = false;
+        // Visibilidad de los puntos negativos para el empleado: por defecto el
+        // empleado NO los conoce. Solo los ve en su pantalla si el jefe activa
+        // aquí «El empleado puede ver sus puntos negativos» (y los negativos
+        // están activados). El jefe los ve siempre en Administración y salen
+        // siempre en la exportación de Registros (Excel/CSV).
+        if (typeof ajustes.puntos.negVisibleEmpleado !== "boolean") ajustes.puntos.negVisibleEmpleado = false;
         function puntosNegNum(valor, defecto, max) {
           var n = parseInt(valor, 10);
           return (isNaN(n) || n < 0 || n > max) ? defecto : n;
@@ -1818,21 +1846,79 @@
            del extra: solo se descuenta del extra voluntario definido por la
            empresa, nunca del salario base. Sin extra definido (importe 0),
            el descuento es 0 €: no hay extra del que descontar. */
-        function negativosDelMes(emp) {
-          var ahora = new Date();
-          var anio = ahora.getFullYear(), mes = ahora.getMonth(), diaHoy = ahora.getDate();
+        function claveDeFecha(fecha) {
+          function dosCifras(n) { return (n < 10 ? "0" : "") + n; }
+          return fecha.getFullYear() + "-" + dosCifras(fecha.getMonth() + 1) + "-" + dosCifras(fecha.getDate());
+        }
+        function fechaDeClave(clave) {
+          var p = String(clave || "").split("-");
+          if (p.length !== 3) return null;
+          var f = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+          return isNaN(f.getTime()) ? null : f;
+        }
+        /* Recorre día a día el rango [desde, hasta] (claves AAAA-MM-DD) llamando
+           a fn(fecha, clave) por cada día. Sin fechas válidas no llama a nada. */
+        function cadaDiaEnRango(desde, hasta, fn) {
+          var fDesde = fechaDeClave(desde), fHasta = fechaDeClave(hasta);
+          if (!fDesde || !fHasta || fDesde > fHasta) return;
+          var f = new Date(fDesde.getTime());
+          while (f <= fHasta) {
+            fn(new Date(f.getTime()), claveDeFecha(f));
+            f.setDate(f.getDate() + 1);
+          }
+        }
+        /* Llegadas tarde de un empleado en un rango: cada vez que la primera
+           entrada del día es más de 5 minutos después de la hora de entrada de
+           su horario (la misma definición que quita puntos negativos). Sin
+           horario ese día no se puede saber y no cuenta. Devuelve el detalle
+           de cada vez, con sus minutos, y el total. Lo usa el informe de
+           retrasos de Registros. */
+        function retrasosEnRango(emp, desde, hasta) {
+          var detalle = [];
+          var porDia = datos[emp.id] || {};
+          cadaDiaEnRango(desde, hasta, function (fecha, clave) {
+            var eventos = porDia[clave] || [];
+            if (!eventos.length) return;
+            var primeraEntrada = null;
+            eventos.forEach(function (e) {
+              if (e.tipo === "entrada" && primeraEntrada === null) primeraEntrada = e;
+            });
+            if (!primeraEntrada) return;
+            var segs = segmentosDeDia(emp, fecha.getDay());
+            if (!segs.length) return;
+            var schedMin = minutosDeHora(segs[0].e);
+            if (schedMin === null) return;
+            var entFecha = new Date(primeraEntrada.t);
+            var entMin = entFecha.getHours() * 60 + entFecha.getMinutes();
+            if (entMin > schedMin + 5) {
+              detalle.push({
+                fecha: clave,
+                programada: segs[0].e,
+                entrada: horaTexto(primeraEntrada.t),
+                minutos: entMin - schedMin
+              });
+            }
+          });
+          var totalMin = 0;
+          detalle.forEach(function (d) { totalMin += d.minutos; });
+          return { veces: detalle.length, totalMin: totalMin, detalle: detalle };
+        }
+        /* Puntos negativos en un rango cualquiera de fechas, con las mismas
+           reglas que los del mes: la llegada tarde cuenta también hoy; no
+           completar las horas y no fichar solo cuentan en días ya terminados
+           (antes de hoy). Los días futuros del rango no cuentan nada. */
+        function negativosEnRango(emp, desde, hasta) {
+          var hoy = hoyClave();
           var tarde = 0, incompleta = 0, sinFichar = 0;
           var porDia = datos[emp.id] || {};
-          function dosCifras(n) { return (n < 10 ? "0" : "") + n; }
-          for (var d = 1; d <= diaHoy; d++) {
-            var fecha = new Date(anio, mes, d);
-            var clave = anio + "-" + dosCifras(mes + 1) + "-" + dosCifras(d);
-            var esHoy = d === diaHoy;
+          cadaDiaEnRango(desde, hasta, function (fecha, clave) {
+            if (clave > hoy) return;
+            var esHoy = clave === hoy;
             var eventos = porDia[clave] || [];
             var segs = segmentosDeDia(emp, fecha.getDay());
             if (!eventos.length) {
               if (!esHoy && segs.length) sinFichar++;
-              continue;
+              return;
             }
             var hayEntrada = false, haySalida = false, primeraEntrada = null;
             eventos.forEach(function (e) {
@@ -1849,7 +1935,7 @@
               if (!hayEntrada || !haySalida) sinFichar++;
               else if (!diaCompletoPuntos(emp, clave)) incompleta++;
             }
-          }
+          });
           var puntos = tarde * ajustes.puntos.negTarde + incompleta * ajustes.puntos.negIncompleta + sinFichar * ajustes.puntos.negSinFichar;
           var bruto = puntos * ajustes.puntos.extraEurosPorPunto;
           var importe = ajustes.puntos.extraImporte;
@@ -1863,6 +1949,9 @@
             queda: importe > 0 ? Math.max(0, importe - descuento) : null
           };
         }
+        function negativosDelMes(emp) {
+          return negativosEnRango(emp, hoyClave().slice(0, 7) + "-01", hoyClave());
+        }
         function detalleNegativosTexto(n) {
           function vez(c, sing, plur) { return c + " " + (c === 1 ? sing : plur); }
           var partes = [];
@@ -1874,7 +1963,11 @@
         function pintarPuntosEmpleado(emp) {
           var bloque = document.getElementById("puntos-empleado");
           if (!bloque) return;
-          if ((!ajustes.puntos.activo && !ajustes.puntos.negActivo) || !emp) { bloque.hidden = true; return; }
+          // Los puntos negativos solo se enseñan al empleado si el jefe ha
+          // activado la visibilidad («El empleado puede ver sus puntos
+          // negativos»); por defecto no ve nada de puntos negativos.
+          var negVisibles = ajustes.puntos.negActivo && ajustes.puntos.negVisibleEmpleado === true;
+          if ((!ajustes.puntos.activo && !negVisibles) || !emp) { bloque.hidden = true; return; }
           bloque.hidden = false;
           var posBloque = document.getElementById("puntos-pos-bloque");
           if (posBloque) posBloque.hidden = !ajustes.puntos.activo;
@@ -1896,8 +1989,8 @@
             }
           }
           var negBloque = document.getElementById("puntos-neg-bloque");
-          if (negBloque) negBloque.hidden = !ajustes.puntos.negActivo;
-          if (ajustes.puntos.negActivo) {
+          if (negBloque) negBloque.hidden = !negVisibles;
+          if (negVisibles) {
             var n = negativosDelMes(emp);
             document.getElementById("puntos-neg-num").textContent = n.puntos ? "−" + n.puntos : "0";
             var pctNeg = n.extraImporte > 0 ? Math.min(100, Math.round((n.descuento / n.extraImporte) * 100)) : 0;
@@ -1932,6 +2025,14 @@
             opsNeg[j].setAttribute("aria-pressed", activaNeg ? "true" : "false");
             var estNeg = opsNeg[j].querySelector(".modo-estado");
             if (estNeg) estNeg.textContent = activaNeg ? "En uso" : "Pulsa para usarlo";
+          }
+          var opsVis = document.querySelectorAll(".puntos-vis-opcion");
+          for (var v = 0; v < opsVis.length; v++) {
+            var activaVis = (opsVis[v].getAttribute("data-puntos-vis-val") === "si") === (ajustes.puntos.negVisibleEmpleado === true);
+            opsVis[v].classList.toggle("activa", activaVis);
+            opsVis[v].setAttribute("aria-pressed", activaVis ? "true" : "false");
+            var estVis = opsVis[v].querySelector(".modo-estado");
+            if (estVis) estVis.textContent = activaVis ? "En uso" : "Pulsa para usarlo";
           }
           var inpDia = document.getElementById("puntos-por-dia");
           if (inpDia && document.activeElement !== inpDia) inpDia.value = ajustes.puntos.puntosPorDia;
@@ -4461,6 +4562,62 @@
           document.getElementById("btn-excel").disabled = sin;
           document.getElementById("btn-csv").disabled = sin;
           document.getElementById("btn-enviar-correo").disabled = sin;
+          pintarInformeRetrasos(desde, hasta);
+        }
+        /* ---------- Informe de retrasos (Registros) ----------
+           Por empleado y en las fechas elegidas arriba: cuántas veces ha
+           llegado tarde, los minutos de cada vez y el total. Solo lo ve el
+           administrador, aquí y en su descarga. */
+        function pintarInformeRetrasos(desde, hasta) {
+          var cont = document.getElementById("informe-retrasos-lista");
+          if (!cont) return;
+          var btnX = document.getElementById("btn-retrasos-excel");
+          var btnC = document.getElementById("btn-retrasos-csv");
+          if (!ajustes.empleados.length) {
+            cont.innerHTML = '<p class="vacio">Todavía no hay empleados: cuando haya fichajes con horario, aquí saldrán las llegadas tarde de cada uno.</p>';
+            if (btnX) btnX.disabled = true;
+            if (btnC) btnC.disabled = true;
+            return;
+          }
+          var hayAlguno = false;
+          cont.innerHTML = "";
+          ajustes.empleados.forEach(function (emp) {
+            var r = retrasosEnRango(emp, desde, hasta);
+            var fila = document.createElement("div");
+            fila.className = "puntos-fila";
+            if (!r.veces) {
+              fila.innerHTML = '<span class="puntos-fila-nombre">' + esc(emp.nombre) + '</span>' +
+                '<span>Sin llegadas tarde entre el ' + fechaLegible(desde) + ' y el ' + fechaLegible(hasta) + '.</span>';
+            } else {
+              hayAlguno = true;
+              var detalleTxt = r.detalle.map(function (d) {
+                return fechaLegible(d.fecha) + ": tocaba " + d.programada + ", entró " + d.entrada + " (" + d.minutos + " min tarde)";
+              }).join(" · ");
+              fila.innerHTML = '<span class="puntos-fila-nombre">' + esc(emp.nombre) + '</span>' +
+                '<span><strong>' + r.veces + (r.veces === 1 ? " vez tarde" : " veces tarde") + '</strong> · Total: <strong>' + r.totalMin + ' min</strong></span>' +
+                '<span>' + esc(detalleTxt) + '</span>';
+            }
+            cont.appendChild(fila);
+          });
+          if (btnX) btnX.disabled = !hayAlguno;
+          if (btnC) btnC.disabled = !hayAlguno;
+        }
+        function filasInformeRetrasos() {
+          var desde = document.getElementById("reg-desde").value;
+          var hasta = document.getElementById("reg-hasta").value;
+          var filas = [["Empleado", "Fecha", "Hora de entrada que tocaba", "Hora de entrada real", "Minutos tarde"]];
+          var resumen = [];
+          ajustes.empleados.forEach(function (emp) {
+            var r = retrasosEnRango(emp, desde, hasta);
+            r.detalle.forEach(function (d) {
+              filas.push([emp.nombre, fechaLegible(d.fecha), d.programada, d.entrada, String(d.minutos)]);
+            });
+            resumen.push([emp.nombre, r.veces, r.totalMin]);
+          });
+          filas.push([]);
+          filas.push(["Resumen por empleado", "Veces tarde", "Minutos tarde en total"]);
+          resumen.forEach(function (s) { filas.push([s[0], String(s[1]), String(s[2])]); });
+          return filas;
         }
         function descargarBlob(blob, nombre) {
           var url = URL.createObjectURL(blob);
@@ -4472,9 +4629,30 @@
           a.remove();
           setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
         }
+        /* Puntos negativos del periodo elegido, por nombre de empleado, para
+           las columnas de la exportación. Solo se contabilizan si el jefe ha
+           activado los puntos negativos en Administración → «Puntos»; si
+           están desactivados, las columnas salen a 0. El descuento es el del
+           extra voluntario definido, con su tope, nunca del salario base. */
+        function negativosExportPorNombre(desde, hasta) {
+          var mapa = {};
+          ajustes.empleados.forEach(function (emp) {
+            if (!ajustes.puntos.negActivo) { mapa[emp.nombre] = { puntos: 0, descuento: 0 }; return; }
+            var n = negativosEnRango(emp, desde, hasta);
+            mapa[emp.nombre] = { puntos: n.puntos, descuento: n.descuento };
+          });
+          return mapa;
+        }
         function filasExport() {
-          var filas = [["Fecha", "Empleado", "Tipo de fichaje", "Hora"]];
-          registrosEnRango().forEach(function (f) { filas.push([fechaLegible(f.fecha), f.empleado, f.tipo, f.hora]); });
+          var desde = document.getElementById("reg-desde").value;
+          var hasta = document.getElementById("reg-hasta").value;
+          var negPorNombre = negativosExportPorNombre(desde, hasta);
+          var filas = [["Fecha", "Empleado", "Tipo de fichaje", "Hora", "Puntos negativos del periodo", "Descuento del extra (€)"]];
+          registrosEnRango().forEach(function (f) {
+            var neg = negPorNombre[f.empleado] || { puntos: 0, descuento: 0 };
+            var descTxt = (Math.round((Number(neg.descuento) || 0) * 100) / 100).toLocaleString("es-ES", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+            filas.push([fechaLegible(f.fecha), f.empleado, f.tipo, f.hora, String(neg.puntos), descTxt]);
+          });
           return filas;
         }
         (function fechasPorDefecto() {
@@ -4495,6 +4673,15 @@
             return fila.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(",");
           }).join("\r\n");
           descargarBlob(new Blob(["\ufeff" + texto], { type: "text/csv;charset=utf-8" }), "registros-fichaje.csv");
+        });
+        document.getElementById("btn-retrasos-excel").addEventListener("click", function () {
+          descargarBlob(crearXLSX(filasInformeRetrasos()), "informe-retrasos.xlsx");
+        });
+        document.getElementById("btn-retrasos-csv").addEventListener("click", function () {
+          var texto = filasInformeRetrasos().map(function (fila) {
+            return fila.map(function (c) { return '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"'; }).join(",");
+          }).join("\r\n");
+          descargarBlob(new Blob(["\ufeff" + texto], { type: "text/csv;charset=utf-8" }), "informe-retrasos.csv");
         });
         document.getElementById("btn-enviar-correo").addEventListener("click", function () {
           var errorEl = document.getElementById("reg-error");
@@ -4629,6 +4816,18 @@
               pintar();
             });
           })(puntosNegOps[pn]);
+        }
+        var puntosVisOps = document.querySelectorAll(".puntos-vis-opcion");
+        for (var pv = 0; pv < puntosVisOps.length; pv++) {
+          (function (btn) {
+            btn.addEventListener("click", function () {
+              ajustes.puntos.negVisibleEmpleado = btn.getAttribute("data-puntos-vis-val") === "si";
+              guardarAjustes();
+              puntosRecienGuardados = true;
+              pintarPuntosAdmin();
+              pintar();
+            });
+          })(puntosVisOps[pv]);
         }
         document.getElementById("btn-guardar-puntos").addEventListener("click", function () {
           var errEl = document.getElementById("puntos-error");
