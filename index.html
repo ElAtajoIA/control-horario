@@ -325,6 +325,26 @@
          para siempre, sin saber por qué ni qué hacer. */
       .sol-error-envio { color: #C81E1E; font-weight: 600; }
       body[data-skin="2"] .sol-error-envio, body[data-skin="7"] .sol-error-envio { color: #F87171; }
+      /* Vacaciones: saldo que ve el empleado, cuenta de la solicitud que está
+         preparando y filas de saldo por empleado en Administración */
+      .vac-saldo { font-size: 21px; font-weight: 700; margin: 0 0 4px; }
+      .vac-saldo strong { font-variant-numeric: tabular-nums; }
+      .vac-reglas { font-size: 16px; color: var(--ink-soft); margin: 0 0 16px; line-height: 1.45; }
+      .vac-cuenta { display: none; font-size: 17px; font-weight: 600; margin: 4px 0 10px; }
+      .vac-cuenta.visible { display: block; }
+      .vac-cuenta.excede { color: #C81E1E; }
+      body[data-skin="2"] .vac-cuenta.excede, body[data-skin="7"] .vac-cuenta.excede { color: #F87171; }
+      .vac-emp-fila {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+        padding: 14px 0; border-top: 1px solid var(--line); font-size: 18px;
+      }
+      .vac-emp-fila .vac-emp-nombre { font-weight: 700; min-width: 130px; }
+      .vac-emp-fila .vac-emp-saldo strong { font-variant-numeric: tabular-nums; }
+      .vac-emp-fila .campo { margin: 0; }
+      .vac-emp-fila .campo input { width: 120px; min-height: 48px; }
+      .vac-emp-fila .btn-guardar { min-height: 48px; padding: 8px 18px; font-size: 17px; }
+      .vac-emp-aviso { width: 100%; color: #C81E1E; font-weight: 600; font-size: 16px; }
+      body[data-skin="2"] .vac-emp-aviso, body[data-skin="7"] .vac-emp-aviso { color: #F87171; }
       .campo input.pin-input { letter-spacing: .35em; max-width: 260px; }
       .form-error { display: none; font-size: 17px; font-weight: 600; color: var(--ink); margin: 4px 0 10px; }
       .form-error.visible { display: block; }
@@ -1120,6 +1140,8 @@
         <div class="cuerpo-plegable" id="cuerpo-vacaciones-emp" hidden>
         <div class="tarjeta">
           <p class="pin-ayuda" style="margin-bottom:16px;">Pide tus vacaciones aquí: eliges las fechas, si es el día completo o medio día (solo si tu jefe lo ha activado) y un comentario si quieres. La solicitud le llega a tu jefe dentro de su menú de Administración, en «Solicitudes»: no hace falta ningún correo. Ahí la aprueba o la rechaza con una nota, y aquí abajo verás su respuesta. Si este aparato todavía no está conectado con tu empresa, la solicitud se guarda aquí y se envía sola en cuanto se conecte; mientras tanto verás el aviso de «pendiente de enviar» y tu jefe aún no podrá verla.</p>
+          <p class="vac-saldo" id="vac-saldo"></p>
+          <p class="vac-reglas" id="vac-reglas"></p>
           <div class="campo">
             <label for="vac-desde">Desde</label>
             <input type="date" id="vac-desde" />
@@ -1146,6 +1168,7 @@
             <label for="vac-comentario">Comentario (opcional)</label>
             <textarea id="vac-comentario" rows="2" placeholder="Si quieres, escribe algo para tu jefe"></textarea>
           </div>
+          <p class="vac-cuenta" id="vac-cuenta" role="status"></p>
           <p class="form-error" id="vac-error"></p>
           <p class="form-ok" id="vac-ok" role="status"></p>
           <p class="form-error" id="vac-pendiente" role="alert"></p>
@@ -1261,13 +1284,49 @@
         </div>
         </div>
 
-        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-solicitudes"><span>Solicitudes<span class="sol-aviso" id="solicitudes-aviso" hidden></span></span><span class="flecha" aria-hidden="true">▸</span></button></h2>
-        <div class="cuerpo-plegable" id="cuerpo-solicitudes" hidden>
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-vacaciones-admin"><span>Vacaciones</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-vacaciones-admin" hidden>
         <div class="tarjeta" style="margin-top:0;">
-          <p style="margin:0 0 12px; font-size:18px;"><strong>Las vacaciones que te pide tu equipo llegan aquí.</strong> Cuando un empleado solicita vacaciones desde su «Mi administración», la solicitud aparece en esta sección y junto a «Solicitudes», aquí arriba, verás cuántas tienes pendientes de responder: ese es el aviso, dentro de tu menú de Administración. No hace falta ningún correo, y llega en vivo, como los fichajes.</p>
-          <p class="pin-ayuda" style="margin-bottom:6px;">Aprueba o rechaza cada solicitud con una nota corta si quieres: el empleado verá tu respuesta en su pantalla. <strong>Un día de vacaciones aprobado no cuenta como «no fichar»</strong>: no quita puntos negativos, no cuenta como jornada incompleta ni como retraso, no se cierra automáticamente, y en Registros y en el Excel sale como «Vacaciones», para que el mes quede completo. Un medio día aprobado cuenta como medio día, no como jornada incompleta.</p>
+          <p style="margin:0 0 12px; font-size:18px;"><strong>Aquí marcas tú cómo son las vacaciones en tu empresa.</strong> Por ley tocan como mínimo <strong>30 días naturales al año</strong> —incluyen fines de semana y festivos— o <strong>22 días laborables</strong>, que es el mismo descanso contado solo con los días de trabajo. Si tu convenio da más días, pon los que toquen: estos ajustes son de la empresa, viajan por la nube de tu empresa como los demás ajustes y valen en todos los aparatos.</p>
+          <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Cómo se cuentan los días</h3>
+          <p class="pin-ayuda" style="margin-bottom:6px;">Elige una forma de contar y pon debajo los días al año que van con ella. Al cambiar de forma, el número se pone en el habitual de esa forma (30 o 22), pero puedes escribir otro.</p>
+          <div class="modo-lista" id="vac-conteo-lista">
+            <button type="button" class="modo-opcion vac-conteo-opcion" data-vac-conteo="naturales" aria-pressed="true">
+              <span class="modo-nombre">Naturales</span>
+              <span class="modo-desc">Cuentan todos los días del calendario, también fines de semana y festivos. Lo habitual: 30 días al año.</span>
+              <span class="modo-estado">En uso</span>
+            </button>
+            <button type="button" class="modo-opcion vac-conteo-opcion" data-vac-conteo="laborables" aria-pressed="false">
+              <span class="modo-nombre">Laborables</span>
+              <span class="modo-desc">Solo cuentan los días que el empleado trabaja según su horario (o de lunes a viernes si no tiene horario). Lo habitual: 22 días al año.</span>
+              <span class="modo-estado">Pulsa para usarlo</span>
+            </button>
+          </div>
+          <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Días de vacaciones al año</h3>
+          <div class="campo">
+            <label for="vac-dias-anio">Días al año para toda la empresa</label>
+            <input id="vac-dias-anio" type="number" min="0" max="366" step="0.5" inputmode="decimal" />
+          </div>
+          <div class="aviso-extra" id="vac-legal-aviso" hidden></div>
+          <p class="form-error" id="vac-dias-error"></p>
+          <p class="form-ok" id="vac-dias-ok" role="status"></p>
+          <button type="button" class="btn-guardar" id="btn-guardar-vac-dias">Guardar días al año</button>
+          <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Cómo se pueden coger</h3>
+          <div class="modo-lista" id="vac-coger-lista">
+            <button type="button" class="modo-opcion vac-coger-opcion" data-vac-coger="sueltos" aria-pressed="true">
+              <span class="modo-nombre">Días sueltos</span>
+              <span class="modo-desc">Cada empleado pide los días que quiera, juntos o sueltos: un día, tres, una semana…</span>
+              <span class="modo-estado">En uso</span>
+            </button>
+            <button type="button" class="modo-opcion vac-coger-opcion" data-vac-coger="semanas" aria-pressed="false">
+              <span class="modo-nombre">Solo semanas completas</span>
+              <span class="modo-desc">Las vacaciones se piden por semanas enteras: desde un lunes hasta un domingo, una o varias semanas seguidas.</span>
+              <span class="modo-estado">Pulsa para usarlo</span>
+            </button>
+          </div>
+          <p class="form-ok" id="vac-ajustes-ok" role="status"></p>
           <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Medios días</h3>
-          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Tú decides si se pueden pedir medios días.</strong> Viene apagado: si lo dejas así, en el formulario del empleado solo sale el día completo. Si lo enciendes, el empleado podrá pedir también medio día, por la mañana o por la tarde.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Tú decides si se pueden pedir medios días.</strong> Viene apagado: si lo dejas así, en el formulario del empleado solo sale el día completo. Si lo enciendes, el empleado podrá pedir también medio día, por la mañana o por la tarde, y cada medio día descuenta 0,5 de su saldo. Con «Solo semanas completas» los medios días no se ofrecen.</p>
           <div class="modo-lista" id="medios-lista">
             <button type="button" class="modo-opcion medios-opcion" data-medios-val="si" aria-pressed="false">
               <span class="modo-nombre">Permitir medios días</span>
@@ -1281,6 +1340,18 @@
             </button>
           </div>
           <p class="form-ok" id="medios-ok" role="status"></p>
+          <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Saldo de cada empleado</h3>
+          <p class="pin-ayuda" style="margin-bottom:6px;">Al aprobar una solicitud, sus días se descuentan solos del saldo de ese año, y el formulario del empleado no le deja pedir más días de los que le quedan. Si un empleado tiene unos días distintos de los de la empresa —por su convenio o su contrato—, escribe los suyos en su fila y pulsa su «Guardar»: deja la casilla vacía para que valgan los días de la empresa.</p>
+          <div id="vac-saldos-lista"></div>
+          <p class="form-ok" id="vac-saldos-ok" role="status"></p>
+        </div>
+        </div>
+
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-solicitudes"><span>Solicitudes<span class="sol-aviso" id="solicitudes-aviso" hidden></span></span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-solicitudes" hidden>
+        <div class="tarjeta" style="margin-top:0;">
+          <p style="margin:0 0 12px; font-size:18px;"><strong>Las vacaciones que te pide tu equipo llegan aquí.</strong> Cuando un empleado solicita vacaciones desde su «Mi administración», la solicitud aparece en esta sección y junto a «Solicitudes», aquí arriba, verás cuántas tienes pendientes de responder: ese es el aviso, dentro de tu menú de Administración. No hace falta ningún correo, y llega en vivo, como los fichajes.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;">Aprueba o rechaza cada solicitud con una nota corta si quieres: el empleado verá tu respuesta en su pantalla. <strong>Un día de vacaciones aprobado no cuenta como «no fichar»</strong>: no quita puntos negativos, no cuenta como jornada incompleta ni como retraso, no se cierra automáticamente, y en Registros y en el Excel sale como «Vacaciones», para que el mes quede completo. Un medio día aprobado cuenta como medio día, no como jornada incompleta.</p>
           <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Solicitudes recibidas</h3>
           <div id="solicitudes-admin-lista"></div>
         </div>
@@ -1974,7 +2045,8 @@
         // visibles para el jefe en Administración.
         if (!ajustes.cierreAuto || typeof ajustes.cierreAuto !== "object") ajustes.cierreAuto = {};
         if (typeof ajustes.cierreAuto.activo !== "boolean") ajustes.cierreAuto.activo = false;
-        // Ajustes de empresa (cierre automático y medios días) cambiados en
+        // Ajustes de empresa (cierre automático, medios días y reglas de
+        // vacaciones) cambiados en
         // este aparato y aún no confirmados por la nube de la empresa. Hasta
         // ahora el envío era «disparar y olvidar»: si el jefe activaba el
         // cierre entrando solo con el PIN (sin sesión de jefe en la nube en
@@ -2023,14 +2095,32 @@
         // con una nota corta; el empleado ve la respuesta en su pantalla.
         // Sin correo y sin chat: la solicitud con su comentario y la nota del
         // jefe ya cubren pedir y contestar. Los medios días los decide el
-        // jefe (Administración → «Solicitudes» → «Permitir medios días»),
+        // jefe (Administración → «Vacaciones» → «Permitir medios días»),
         // apagados por defecto: apagados, en el formulario del empleado solo
         // sale el día completo; encendidos, también medio día (mañana/tarde).
         if (!ajustes.vacaciones || typeof ajustes.vacaciones !== "object") ajustes.vacaciones = {};
         if (typeof ajustes.vacaciones.mediosDias !== "boolean") ajustes.vacaciones.mediosDias = false;
+        // Reglas de vacaciones de la empresa, que marca el jefe en
+        // Administración → «Vacaciones» y viajan por la nube de la empresa
+        // como los demás ajustes de empresa (ver nubeGuardarAjustesEmpresa):
+        // - conteo: «naturales» (todos los días del calendario, fines de
+        //   semana y festivos incluidos; el mínimo legal y lo habitual, 30)
+        //   o «laborables» (solo los días que el empleado trabaja; el
+        //   equivalente habitual, 22).
+        // - diasAnio: días al año para toda la empresa; cada empleado puede
+        //   tener los suyos (emp.diasVacaciones) y si no, valen estos.
+        // - modoCoger: «sueltos» (los días que se quieran) o «semanas»
+        //   (solo semanas completas, de lunes a domingo).
+        if (ajustes.vacaciones.conteo !== "laborables") ajustes.vacaciones.conteo = "naturales";
+        var vacDiasIni = parseFloat(ajustes.vacaciones.diasAnio);
+        if (isNaN(vacDiasIni) || vacDiasIni <= 0 || vacDiasIni > 366) ajustes.vacaciones.diasAnio = ajustes.vacaciones.conteo === "laborables" ? 22 : 30;
+        if (ajustes.vacaciones.modoCoger !== "semanas") ajustes.vacaciones.modoCoger = "sueltos";
         if (!Array.isArray(ajustes.solicitudes)) ajustes.solicitudes = [];
         var mediosRecienGuardado = false;
         var vacRecienEnviada = false;
+        var vacAjustesRecienGuardados = false;
+        var vacDiasRecienGuardados = false;
+        var vacSaldoNota = "";
         // Último motivo por el que el envío de cada solicitud no salió (por su
         // id): se enseña en su fila de «Mis solicitudes», junto al botón de
         // reenviar, en vez de tragar el error en silencio.
@@ -2070,6 +2160,90 @@
           return s.desde === s.hasta ? "Día completo" : "Días completos";
         }
         var SOL_ESTADO_TEXTO = { pendiente: "Pendiente", aprobada: "Aprobada", rechazada: "Rechazada" };
+        /* ---------- Vacaciones: cuenta de días y saldo ----------
+           El mínimo legal es 30 días naturales al año; contados como
+           laborables, el equivalente habitual es 22. Por debajo de eso la
+           app avisa en claro, pero no bloquea: el jefe puede tener un
+           motivo (un alta a mitad de año, p. ej.) y la última palabra es
+           suya. */
+        var VAC_MINIMO = { naturales: 30, laborables: 22 };
+        function vacDiasHabituales(conteo) { return conteo === "laborables" ? 22 : 30; }
+        function numVacTexto(n) {
+          var v = Math.round((Number(n) || 0) * 10) / 10;
+          return v.toLocaleString("es-ES", { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+        }
+        function diasVacTexto(n) { return numVacTexto(n) + (Math.abs(n - 1) < 0.001 ? " día" : " días"); }
+        // Días al año propios de un empleado, si el jefe se los puso en
+        // Administración → «Vacaciones»; si no, null y valen los de la empresa.
+        function diasVacPropiosDe(emp) {
+          var v = parseFloat(emp && emp.diasVacaciones);
+          if (isNaN(v) || v <= 0 || v > 366) return null;
+          return v;
+        }
+        function diasVacDeEmpleado(emp) {
+          var propios = diasVacPropiosDe(emp);
+          return propios !== null ? propios : ajustes.vacaciones.diasAnio;
+        }
+        // ¿El empleado tiene algún horario puesto (por días o por turnos)?
+        // Sin horario, «laborable» es de lunes a viernes; con horario, es
+        // los días que le tocan según ese horario.
+        function empleadoTieneHorario(emp) {
+          if (!emp) return false;
+          if (rotacionDe(emp).modo) return true;
+          var h = emp.horario || {};
+          return Object.keys(h).some(function (k) { return h[k] && h[k].tipo; });
+        }
+        function esDiaLaborable(emp, fecha) {
+          if (empleadoTieneHorario(emp)) return segmentosDeFecha(emp, fecha).length > 0;
+          var d = fecha.getDay();
+          return d >= 1 && d <= 5;
+        }
+        // Cuántos días de saldo consume un rango de fechas con la forma de
+        // contar de la empresa. El medio día consume 0,5 por día pedido.
+        function diasVacDeRango(emp, desde, hasta, duracion) {
+          var n = 0;
+          cadaDiaEnRango(desde, hasta, function (fecha) {
+            if (ajustes.vacaciones.conteo === "laborables" && !esDiaLaborable(emp, fecha)) return;
+            n += 1;
+          });
+          return duracion === "medio" ? n * 0.5 : n;
+        }
+        function diasVacDeSolicitud(emp, s) {
+          if (!s) return 0;
+          return diasVacDeRango(emp || empleadoPorId(s.empleadoId), s.desde, s.hasta, s.duracion);
+        }
+        // ¿El rango es de semanas completas, de lunes a domingo?
+        function esRangoSemanasCompletas(desde, hasta) {
+          var fD = fechaDeClave(desde), fH = fechaDeClave(hasta);
+          if (!fD || !fH || fH < fD) return false;
+          if (fD.getDay() !== 1 || fH.getDay() !== 0) return false;
+          var dias = Math.round((fH.getTime() - fD.getTime()) / 86400000) + 1;
+          return dias % 7 === 0;
+        }
+        /* Saldo de vacaciones de un empleado en un año: el total que le
+           toca, lo ya disfrutado (solicitudes aprobadas de ese año, que se
+           descuentan solas al aprobarse), lo pedido y aún pendiente de
+           respuesta, lo que le queda y lo que de verdad puede pedir ahora
+           (lo que queda menos lo pendiente, para no prometer dos veces los
+           mismos días). El año de una solicitud es el de su fecha de
+           inicio. */
+        function saldoVacaciones(emp, anio) {
+          var total = diasVacDeEmpleado(emp);
+          var usados = 0, pendientes = 0;
+          if (emp) {
+            solicitudesDe(emp.id).forEach(function (s) {
+              if (!s.desde || s.desde.slice(0, 4) !== String(anio)) return;
+              var d = diasVacDeSolicitud(emp, s);
+              if (s.estado === "aprobada") usados += d;
+              else if (s.estado === "pendiente") pendientes += d;
+            });
+          }
+          return {
+            total: total, usados: usados, pendientes: pendientes,
+            quedan: Math.max(0, total - usados),
+            disponibles: Math.max(0, total - usados - pendientes)
+          };
+        }
         function objetivoMinutosFecha(emp, claveFecha) {
           var partes = String(claveFecha).split("-");
           if (partes.length !== 3) return Math.round(horasContratoDe(emp) * 60);
@@ -2409,11 +2583,12 @@
           var emp = empleadoPorId(empleadoActual);
           var lista = document.getElementById("mis-solicitudes-lista");
           // Medios días: la opción solo sale en el formulario si el jefe los
-          // ha permitido en Administración → «Solicitudes»; si no, solo se
-          // puede pedir el día completo.
+          // ha permitido en Administración → «Vacaciones»; si no, solo se
+          // puede pedir el día completo. Y con «Solo semanas completas»
+          // tampoco: una semana completa no se parte por la mitad.
           var opMedio = document.getElementById("vac-opcion-medio");
           var selDur = document.getElementById("vac-duracion");
-          var permitidos = ajustes.vacaciones.mediosDias === true;
+          var permitidos = ajustes.vacaciones.mediosDias === true && ajustes.vacaciones.modoCoger !== "semanas";
           if (opMedio) opMedio.hidden = !permitidos;
           if (selDur && !permitidos && selDur.value === "medio") selDur.value = "completo";
           var parteCampo = document.getElementById("vac-parte-campo");
@@ -2423,6 +2598,51 @@
           var hEl = document.getElementById("vac-hasta");
           if (dEl && !dEl.value) dEl.value = hoyV;
           if (hEl && !hEl.value) hEl.value = hoyV;
+          // Saldo del año en curso y las reglas de la empresa, tal y como
+          // las ha marcado el jefe: el empleado las ve antes de pedir.
+          var anioV = parseInt(hoyV.slice(0, 4), 10);
+          var saldoV = emp ? saldoVacaciones(emp, anioV) : null;
+          var saldoEl = document.getElementById("vac-saldo");
+          if (saldoEl) {
+            saldoEl.innerHTML = emp
+              ? "Te quedan <strong>" + diasVacTexto(saldoV.quedan) + "</strong> de vacaciones en " + anioV
+              : "";
+          }
+          var reglasEl = document.getElementById("vac-reglas");
+          if (reglasEl) {
+            reglasEl.textContent = emp
+              ? "Te tocan " + diasVacTexto(saldoV.total) + " al año, contados como días " + (ajustes.vacaciones.conteo === "laborables" ? "laborables (solo tus días de trabajo)" : "naturales (también fines de semana y festivos)") +
+                ". Se pueden coger " + (ajustes.vacaciones.modoCoger === "semanas" ? "solo por semanas completas, de lunes a domingo" : "por días sueltos") + "." +
+                (saldoV.usados ? " Ya tienes " + diasVacTexto(saldoV.usados) + " aprobados este año." : "") +
+                (saldoV.pendientes ? " Y " + diasVacTexto(saldoV.pendientes) + " pedidos, pendientes de la respuesta de tu jefe." : "")
+              : "";
+          }
+          // Cuenta en vivo de la solicitud que se está preparando: cuántos
+          // días descuenta y si se pasa de lo que queda.
+          var cuentaEl = document.getElementById("vac-cuenta");
+          if (cuentaEl) {
+            var txtCuenta = "", excede = false;
+            if (emp && dEl && hEl && fechaDeClave(dEl.value) && fechaDeClave(hEl.value) && hEl.value >= dEl.value) {
+              var durV = (selDur && selDur.value === "medio" && permitidos) ? "medio" : "completo";
+              var diasV = diasVacDeRango(emp, dEl.value, hEl.value, durV);
+              var salForm = saldoVacaciones(emp, parseInt(dEl.value.slice(0, 4), 10));
+              if (diasV <= 0) {
+                txtCuenta = "Ojo: esas fechas no cuentan ningún día " + (ajustes.vacaciones.conteo === "laborables" ? "laborable" : "") + " de vacaciones.";
+                excede = true;
+              } else {
+                txtCuenta = "Esta solicitud cuenta como " + diasVacTexto(diasV) + " de tu saldo.";
+                if (ajustes.vacaciones.modoCoger === "semanas" && !esRangoSemanasCompletas(dEl.value, hEl.value)) {
+                  txtCuenta += " Pero en tu empresa solo se pueden coger semanas completas, de lunes a domingo.";
+                  excede = true;
+                } else if (diasV > salForm.disponibles) {
+                  txtCuenta += " Te quedan " + diasVacTexto(salForm.disponibles) + " por pedir en " + dEl.value.slice(0, 4) + ": no cabe.";
+                  excede = true;
+                }
+              }
+            }
+            cuentaEl.textContent = txtCuenta;
+            cuentaEl.className = "vac-cuenta" + (txtCuenta ? " visible" : "") + (excede ? " excede" : "");
+          }
           var okEl = document.getElementById("vac-ok");
           if (okEl) {
             okEl.textContent = vacRecienEnviada ? "✔ Solicitud enviada: ya le ha llegado a tu empresa y tu jefe la verá en «Solicitudes», dentro de su menú de Administración." : "";
@@ -2540,10 +2760,14 @@
           todas.forEach(function (s) {
             var fila = document.createElement("div");
             fila.className = "sol-fila";
+            var empSol = empleadoPorId(s.empleadoId);
+            var salSol = empSol ? saldoVacaciones(empSol, parseInt(String(s.desde || "").slice(0, 4), 10) || parseInt(hoyClave().slice(0, 4), 10)) : null;
             var cab = '<div class="sol-cab"><span class="sol-nombre">' + esc(s.empleadoNombre || "") + '</span>' +
               '<span>Vacaciones · ' + esc(textoSolicitudFechas(s)) + '</span>' +
               '<span>' + esc(textoSolicitudDuracion(s)) + '</span>' +
               '<span class="sol-estado ' + esc(s.estado) + '">' + (SOL_ESTADO_TEXTO[s.estado] || s.estado) + '</span></div>' +
+              '<span>Cuenta como <strong>' + diasVacTexto(diasVacDeSolicitud(empSol, s)) + '</strong> de su saldo' +
+              (salSol ? ' · le quedan <strong>' + diasVacTexto(salSol.quedan) + '</strong> de ' + diasVacTexto(salSol.total) + ' en ' + String(s.desde || "").slice(0, 4) : '') + '</span>' +
               (s.comentario ? '<span>Comentario del empleado: ' + esc(s.comentario) + '</span>' : "");
             if (s.estado === "pendiente") {
               fila.innerHTML = cab +
@@ -2569,6 +2793,117 @@
               fila.innerHTML = cab + (s.notaJefe ? '<span>Tu nota: <strong>' + esc(s.notaJefe) + '</strong></span>' : "");
             }
             lista.appendChild(fila);
+          });
+        }
+        /* ---------- Vacaciones: la sección «Vacaciones» del jefe ----------
+           Las reglas de la empresa (cómo se cuentan los días, cuántos tocan
+           al año y cómo se pueden coger) y el saldo de cada empleado. Las
+           reglas viajan por la nube de la empresa como los demás ajustes de
+           empresa; los días propios de cada empleado viajan con su ficha,
+           como su horario. */
+        function pintarVacacionesAdmin(forzar) {
+          var conteo = ajustes.vacaciones.conteo;
+          var opsC = document.querySelectorAll(".vac-conteo-opcion");
+          for (var i = 0; i < opsC.length; i++) {
+            var actC = opsC[i].getAttribute("data-vac-conteo") === conteo;
+            opsC[i].classList.toggle("activa", actC);
+            opsC[i].setAttribute("aria-pressed", actC ? "true" : "false");
+            var estC = opsC[i].querySelector(".modo-estado");
+            if (estC) estC.textContent = actC ? "En uso" : "Pulsa para usarlo";
+          }
+          var opsG = document.querySelectorAll(".vac-coger-opcion");
+          for (var j = 0; j < opsG.length; j++) {
+            var actG = opsG[j].getAttribute("data-vac-coger") === ajustes.vacaciones.modoCoger;
+            opsG[j].classList.toggle("activa", actG);
+            opsG[j].setAttribute("aria-pressed", actG ? "true" : "false");
+            var estG = opsG[j].querySelector(".modo-estado");
+            if (estG) estG.textContent = actG ? "En uso" : "Pulsa para usarlo";
+          }
+          var inpDias = document.getElementById("vac-dias-anio");
+          if (inpDias && document.activeElement !== inpDias) inpDias.value = ajustes.vacaciones.diasAnio;
+          var okA = document.getElementById("vac-ajustes-ok");
+          if (okA) {
+            okA.textContent = vacAjustesRecienGuardados ? "✔ Guardado: así valen las vacaciones en toda la empresa" : "";
+            okA.className = "form-ok" + (vacAjustesRecienGuardados ? " visible" : "");
+          }
+          var okD = document.getElementById("vac-dias-ok");
+          if (okD) {
+            okD.textContent = vacDiasRecienGuardados ? "✔ Días al año guardados: valen para toda la empresa" : "";
+            okD.className = "form-ok" + (vacDiasRecienGuardados ? " visible" : "");
+          }
+          // Aviso del mínimo legal: por debajo de 30 naturales o 22
+          // laborables la app lo dice en claro; guardar, se guarda igual.
+          var minimo = VAC_MINIMO[conteo];
+          var avisoLegal = document.getElementById("vac-legal-aviso");
+          if (avisoLegal) {
+            var bajoMinimo = ajustes.vacaciones.diasAnio < minimo;
+            avisoLegal.hidden = !bajoMinimo;
+            avisoLegal.innerHTML = bajoMinimo
+              ? "<strong>Ojo: has puesto " + diasVacTexto(ajustes.vacaciones.diasAnio) + " al año, por debajo del mínimo legal</strong> de " + diasVacTexto(minimo) + " contados como días " + (conteo === "laborables" ? "laborables" : "naturales") + ". Por ley no se pueden dar menos vacaciones que ese mínimo (salvo la parte proporcional si alguien entra a mitad de año). Revisa el número antes de seguir."
+              : "";
+          }
+          var okS = document.getElementById("vac-saldos-ok");
+          if (okS) {
+            okS.textContent = vacSaldoNota;
+            okS.className = "form-ok" + (vacSaldoNota ? " visible" : "");
+          }
+          var listaS = document.getElementById("vac-saldos-lista");
+          if (!listaS) return;
+          // Mientras el jefe escribe los días de un empleado no se repinta
+          // la lista: le borraría lo escrito. Al guardar se repinta forzado.
+          var activoS = document.activeElement;
+          if (!forzar && activoS && listaS.contains(activoS)) return;
+          var anioS = parseInt(hoyClave().slice(0, 4), 10);
+          if (!ajustes.empleados.length) {
+            listaS.innerHTML = '<p class="vacio">Todavía no hay empleados: añádelos en la sección «Empleados» y aquí verás el saldo de cada uno.</p>';
+            return;
+          }
+          listaS.innerHTML = "";
+          ajustes.empleados.forEach(function (emp) {
+            var sal = saldoVacaciones(emp, anioS);
+            var propios = diasVacPropiosDe(emp);
+            var fila = document.createElement("div");
+            fila.className = "vac-emp-fila";
+            fila.innerHTML =
+              '<span class="vac-emp-nombre">' + esc(emp.nombre) + '</span>' +
+              '<span class="vac-emp-saldo">Le quedan <strong>' + diasVacTexto(sal.quedan) + '</strong> de ' + diasVacTexto(sal.total) + ' en ' + anioS +
+              (sal.usados ? ' · ' + diasVacTexto(sal.usados) + ' ya aprobados' : '') +
+              (sal.pendientes ? ' · ' + diasVacTexto(sal.pendientes) + ' pedidos, pendientes' : '') + '</span>' +
+              '<span class="campo"><label>Días al año de ' + esc(emp.nombre) + '</label>' +
+              '<input type="number" min="0" max="366" step="0.5" inputmode="decimal" data-vac-dias-emp placeholder="' + esc(numVacTexto(ajustes.vacaciones.diasAnio)) + '" value="' + (propios !== null ? esc(numVacTexto(propios).replace(",", ".")) : "") + '" /></span>' +
+              '<button type="button" class="btn-guardar" data-vac-guardar-emp>Guardar</button>' +
+              (propios !== null && propios < minimo ? '<span class="vac-emp-aviso">Ojo: a ' + esc(emp.nombre) + ' le has puesto ' + diasVacTexto(propios) + ', por debajo del mínimo legal de ' + diasVacTexto(minimo) + ' días ' + (conteo === "laborables" ? "laborables" : "naturales") + '.</span>' : "");
+            listaS.appendChild(fila);
+            var btnG = fila.querySelector("[data-vac-guardar-emp]");
+            btnG.addEventListener("click", function () {
+              var inp = fila.querySelector("[data-vac-dias-emp]");
+              var txt = inp ? inp.value.replace(/^\s+|\s+$/g, "").replace(",", ".") : "";
+              if (txt === "") {
+                emp.diasVacaciones = null;
+                guardarAjustes();
+                nubeGuardarEmpleado(emp);
+                vacSaldoNota = "✔ Guardado: a " + emp.nombre + " le valen los días de la empresa (" + diasVacTexto(ajustes.vacaciones.diasAnio) + " al año).";
+              } else {
+                var v = parseFloat(txt);
+                if (isNaN(v) || v <= 0 || v > 366) {
+                  vacSaldoNota = "";
+                  var errFila = fila.querySelector(".vac-emp-aviso");
+                  if (!errFila) {
+                    errFila = document.createElement("span");
+                    errFila.className = "vac-emp-aviso";
+                    fila.appendChild(errFila);
+                  }
+                  errFila.textContent = "Escribe un número de días válido (más de 0), o deja la casilla vacía para que valgan los de la empresa.";
+                  return;
+                }
+                emp.diasVacaciones = v;
+                guardarAjustes();
+                nubeGuardarEmpleado(emp);
+                vacSaldoNota = "✔ Guardado: " + emp.nombre + " tiene " + diasVacTexto(v) + " de vacaciones al año.";
+              }
+              pintarVacacionesAdmin(true);
+              pintarSolicitudesAdmin();
+            });
           });
         }
         function esc(s) {
@@ -2990,7 +3325,7 @@
           var nubeEl = document.getElementById("cierre-nube-estado");
           if (nubeEl) {
             nubeEl.textContent = ajustes.ajustesEmpresaPendientes === true
-              ? "Pendiente de enviar a la empresa: los ajustes de empresa cambiados en este aparato (cierre automático y medios días) todavía no están en la nube, así que en los demás aparatos aún no valen. Se reenvían solos cada poco y en cuanto este aparato entre como jefe; no tienes que hacer nada más."
+              ? "Pendiente de enviar a la empresa: los ajustes de empresa cambiados en este aparato (cierre automático, medios días y las reglas de vacaciones) todavía no están en la nube, así que en los demás aparatos aún no valen. Se reenvían solos cada poco y en cuanto este aparato entre como jefe; no tienes que hacer nada más."
               : (empresaActual && modoJefeNube ? "En la nube de la empresa: estos ajustes valen ya en todos los aparatos de la empresa." : "");
           }
           var lista = document.getElementById("cierre-admin-lista");
@@ -3881,6 +4216,7 @@
           pintarPuesto();
           pintarPuntosAdmin();
           pintarCierreAdmin();
+          pintarVacacionesAdmin();
           pintarSolicitudesAdmin();
           if (!hayFocoEnAdmin()) { pintarEmpleadosAdmin(); pintarTurnosAdmin(); }
         }
@@ -3910,7 +4246,16 @@
           document.getElementById("btn-quitar-logo").style.display = (logoMostrar || ajustes.empresa.logo) ? "" : "none";
         }
 
-        function pintar() { revisarCierresAutomaticos(); pintarQR(); pintarPortadaEmpresa(); pintarEmpleado(); if (desbloqueado) pintarAdmin(); }
+        function pintar() {
+          revisarCierresAutomaticos(); pintarQR(); pintarPortadaEmpresa(); pintarEmpleado();
+          // Si el empleado está en su «Mi administración», su saldo y las
+          // reglas de vacaciones se repintan también: así ve al momento un
+          // cambio del jefe que llegue por la nube (días al año, forma de
+          // contar o de coger) sin tener que salir y volver a entrar.
+          var vistaEmpAdminP = document.getElementById("vista-empleado-admin");
+          if (vistaEmpAdminP && !vistaEmpAdminP.hidden) pintarEmpleadoAdmin();
+          if (desbloqueado) pintarAdmin();
+        }
 
         /* ---------- Vistas y puerta con PIN ---------- */
         function empleadoDentro() {
@@ -4342,7 +4687,7 @@
           }
           // Sin PIN: lo crea el propio empleado la primera vez que entra a fichar.
           // Sin horario: se pone después en su tarjeta, si lo tiene.
-          var nuevo = { id: "emp" + Date.now(), nombre: nombre, puesto: puesto, correo: correo, pin: "", pinHash: "", pinCreado: false, horasContrato: horasNuevo, horario: {}, rotacion: null, turnosPropios: null };
+          var nuevo = { id: "emp" + Date.now(), nombre: nombre, puesto: puesto, correo: correo, pin: "", pinHash: "", pinCreado: false, horasContrato: horasNuevo, horario: {}, rotacion: null, turnosPropios: null, diasVacaciones: null };
           ajustes.empleados.push(nuevo);
           guardarAjustes();
           nubeAnadirEmpleado(nuevo);
@@ -5878,7 +6223,36 @@
           var dur = document.getElementById("vac-duracion").value;
           // Sin el permiso del jefe no hay medios días, aunque el aparato
           // guardara la opción de otra empresa: solo vale el día completo.
-          if (dur !== "medio" || ajustes.vacaciones.mediosDias !== true) dur = "completo";
+          // Y con «Solo semanas completas» tampoco: la semana no se parte.
+          if (dur !== "medio" || ajustes.vacaciones.mediosDias !== true || ajustes.vacaciones.modoCoger === "semanas") dur = "completo";
+          // Las reglas de la empresa mandan sobre el formulario: con
+          // «Solo semanas completas» el rango tiene que ir de lunes a
+          // domingo, y nadie puede pedir más días de los que le quedan
+          // (los aprobados ya se le han descontado solos y los pendientes
+          // de respuesta ya están apartados).
+          var diasPide = diasVacDeRango(emp, desde, hasta, dur);
+          if (diasPide <= 0) {
+            errEl.textContent = ajustes.vacaciones.conteo === "laborables"
+              ? "Esas fechas no incluyen ningún día laborable tuyo: caen en días que no trabajas. Elige fechas con días de trabajo."
+              : "Esas fechas no cuentan ningún día de vacaciones: revisa las dos fechas.";
+            errEl.className = "form-error visible";
+            return;
+          }
+          if (ajustes.vacaciones.modoCoger === "semanas" && !esRangoSemanasCompletas(desde, hasta)) {
+            errEl.textContent = "En tu empresa las vacaciones se cogen solo por semanas completas: elige desde un lunes hasta un domingo (una o varias semanas enteras).";
+            errEl.className = "form-error visible";
+            return;
+          }
+          var anioPide = parseInt(desde.slice(0, 4), 10);
+          var salPide = saldoVacaciones(emp, anioPide);
+          if (diasPide > salPide.disponibles) {
+            errEl.textContent = "No te quedan tantos días: esta solicitud cuenta como " + diasVacTexto(diasPide) +
+              " y en " + anioPide + " te quedan " + diasVacTexto(salPide.quedan) + " de " + diasVacTexto(salPide.total) +
+              (salPide.pendientes ? ", con " + diasVacTexto(salPide.pendientes) + " ya pedidos y pendientes de respuesta" : "") +
+              ". Acorta las fechas o pide menos días.";
+            errEl.className = "form-error visible";
+            return;
+          }
           var parteSel = document.getElementById("vac-parte");
           var sol = {
             id: "sol" + Date.now(),
@@ -5928,6 +6302,76 @@
           })(mediosOps[md]);
         }
         pintarSolicitudesAdmin();
+
+        /* ---------- Vacaciones: las reglas de la empresa (jefe) ----------
+           Cómo se cuentan, cómo se cogen y los días al año viajan por la
+           nube de la empresa con la misma confirmación de envío que el
+           cierre automático y los medios días: si este aparato no tiene
+           sesión de jefe, el cambio queda pendiente y se reenvía solo. */
+        var conteoOps = document.querySelectorAll(".vac-conteo-opcion");
+        for (var vc = 0; vc < conteoOps.length; vc++) {
+          (function (btn) {
+            btn.addEventListener("click", function () {
+              var nuevoConteo = btn.getAttribute("data-vac-conteo") === "laborables" ? "laborables" : "naturales";
+              if (nuevoConteo !== ajustes.vacaciones.conteo) {
+                ajustes.vacaciones.conteo = nuevoConteo;
+                // Al cambiar la forma de contar, el número se pone en el
+                // habitual de esa forma; el jefe puede escribir otro después.
+                ajustes.vacaciones.diasAnio = vacDiasHabituales(nuevoConteo);
+              }
+              marcarAjustesEmpresaPendientes();
+              guardarAjustes();
+              nubeGuardarAjustesEmpresa().then(function () { pintarCierreAdmin(); });
+              vacAjustesRecienGuardados = true;
+              vacDiasRecienGuardados = false;
+              pintarVacacionesAdmin(true);
+              pintarSolicitudesAdmin();
+              pintarVacacionesEmpleado();
+            });
+          })(conteoOps[vc]);
+        }
+        var cogerOps = document.querySelectorAll(".vac-coger-opcion");
+        for (var vg = 0; vg < cogerOps.length; vg++) {
+          (function (btn) {
+            btn.addEventListener("click", function () {
+              ajustes.vacaciones.modoCoger = btn.getAttribute("data-vac-coger") === "semanas" ? "semanas" : "sueltos";
+              marcarAjustesEmpresaPendientes();
+              guardarAjustes();
+              nubeGuardarAjustesEmpresa().then(function () { pintarCierreAdmin(); });
+              vacAjustesRecienGuardados = true;
+              pintarVacacionesAdmin(true);
+              pintarVacacionesEmpleado();
+            });
+          })(cogerOps[vg]);
+        }
+        document.getElementById("btn-guardar-vac-dias").addEventListener("click", function () {
+          var errDias = document.getElementById("vac-dias-error");
+          errDias.textContent = "";
+          errDias.className = "form-error";
+          var inpDias = document.getElementById("vac-dias-anio");
+          var vDias = parseFloat(inpDias ? inpDias.value : "");
+          if (isNaN(vDias) || vDias <= 0 || vDias > 366) {
+            errDias.textContent = "Escribe los días de vacaciones al año: un número mayor que 0 (30 si se cuentan naturales, 22 si laborables).";
+            errDias.className = "form-error visible";
+            return;
+          }
+          ajustes.vacaciones.diasAnio = vDias;
+          marcarAjustesEmpresaPendientes();
+          guardarAjustes();
+          nubeGuardarAjustesEmpresa().then(function () { pintarCierreAdmin(); });
+          vacDiasRecienGuardados = true;
+          vacAjustesRecienGuardados = false;
+          pintarVacacionesAdmin(true);
+          pintarSolicitudesAdmin();
+          pintarVacacionesEmpleado();
+        });
+        pintarVacacionesAdmin();
+        // Al cambiar las fechas del formulario, la cuenta de días y el
+        // aviso de saldo se actualizan al momento, antes de enviar.
+        var inpVacDesde = document.getElementById("vac-desde");
+        var inpVacHasta = document.getElementById("vac-hasta");
+        if (inpVacDesde) inpVacDesde.addEventListener("change", function () { pintarVacacionesEmpleado(); });
+        if (inpVacHasta) inpVacHasta.addEventListener("change", function () { pintarVacacionesEmpleado(); });
 
         function reloj() {
           var texto = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -6151,6 +6595,7 @@
             horario: emp.horario || {},
             rotacion: emp.rotacion || null,
             turnosPropios: emp.turnosPropios || null,
+            diasVacaciones: diasVacPropiosDe(emp),
             pinHash: emp.pinHash || "",
             pinCreado: pinCreadoDe(emp)
           };
@@ -6659,8 +7104,10 @@
           refEmpresa(empresaActual).set({ nombre: nombre || "" }, { merge: true }).catch(function () {});
         }
         /* ---------- Ajustes de empresa que viajan por la nube ----------
-           El cierre automático y los medios días son decisiones del jefe
-           para TODA la empresa, pero vivían solo en el almacenamiento del
+           El cierre automático, los medios días y las reglas de vacaciones
+           (cómo se cuentan, los días al año y cómo se pueden coger) son
+           decisiones del jefe para TODA la empresa, pero vivían solo en el
+           almacenamiento del
            aparato donde se pulsaban: el jefe activaba el cierre en su
            aparato y el aparato del empleado —donde corre su reloj cada
            segundo— nunca se enteraba, así que su jornada no se cerraba
@@ -6687,19 +7134,26 @@
         // reintenta solo: al entrar el jefe, cada 30 segundos y al volver
         // a la app. Antes la función volvía en silencio y el cambio se
         // perdía sin dejar rastro.
+        function huellaAjustesEmpresa() {
+          return (ajustes.cierreAuto.activo === true ? "1" : "0") + "/" +
+            (ajustes.vacaciones.mediosDias === true ? "1" : "0") + "/" +
+            ajustes.vacaciones.conteo + "/" + ajustes.vacaciones.diasAnio + "/" + ajustes.vacaciones.modoCoger;
+        }
         function nubeGuardarAjustesEmpresa() {
           if (!fbDb || !modoJefeNube || !empresaActual) { marcarAjustesEmpresaPendientes(); return Promise.resolve(false); }
-          var huella = (ajustes.cierreAuto.activo === true ? "1" : "0") + "/" + (ajustes.vacaciones.mediosDias === true ? "1" : "0");
+          var huella = huellaAjustesEmpresa();
           return refEmpresa(empresaActual).set({
             nombre: ajustes.empresa.nombre || "",
             cierreAutoActivo: ajustes.cierreAuto.activo === true,
-            mediosDias: ajustes.vacaciones.mediosDias === true
+            mediosDias: ajustes.vacaciones.mediosDias === true,
+            vacConteo: ajustes.vacaciones.conteo,
+            vacDiasAnio: ajustes.vacaciones.diasAnio,
+            vacModoCoger: ajustes.vacaciones.modoCoger
           }, { merge: true }).then(function () {
             // Solo se da por enviado si lo que hay ahora en este aparato es
             // lo que se acaba de escribir: si el jefe ha vuelto a cambiar la
             // opción mientras tanto, sigue pendiente el cambio nuevo.
-            var huellaAhora = (ajustes.cierreAuto.activo === true ? "1" : "0") + "/" + (ajustes.vacaciones.mediosDias === true ? "1" : "0");
-            if (huellaAhora === huella) desmarcarAjustesEmpresaPendientes();
+            if (huellaAjustesEmpresa() === huella) desmarcarAjustesEmpresaPendientes();
             return true;
           }).catch(function () { marcarAjustesEmpresaPendientes(); return false; });
         }
@@ -6716,6 +7170,10 @@
           var cambio = false;
           if (typeof d.cierreAutoActivo === "boolean" && d.cierreAutoActivo !== (ajustes.cierreAuto.activo === true)) { ajustes.cierreAuto.activo = d.cierreAutoActivo; cambio = true; }
           if (typeof d.mediosDias === "boolean" && d.mediosDias !== (ajustes.vacaciones.mediosDias === true)) { ajustes.vacaciones.mediosDias = d.mediosDias; cambio = true; }
+          if ((d.vacConteo === "naturales" || d.vacConteo === "laborables") && d.vacConteo !== ajustes.vacaciones.conteo) { ajustes.vacaciones.conteo = d.vacConteo; cambio = true; }
+          var vacDiasNube = parseFloat(d.vacDiasAnio);
+          if (!isNaN(vacDiasNube) && vacDiasNube > 0 && vacDiasNube <= 366 && vacDiasNube !== ajustes.vacaciones.diasAnio) { ajustes.vacaciones.diasAnio = vacDiasNube; cambio = true; }
+          if ((d.vacModoCoger === "sueltos" || d.vacModoCoger === "semanas") && d.vacModoCoger !== ajustes.vacaciones.modoCoger) { ajustes.vacaciones.modoCoger = d.vacModoCoger; cambio = true; }
           if (cambio) guardarAjustes();
           return cambio;
         }
@@ -6736,7 +7194,8 @@
               horasContrato: (typeof e.horasContrato === "number" ? e.horasContrato : 8),
               horario: e.horario || {},
               rotacion: e.rotacion || null,
-              turnosPropios: e.turnosPropios || null
+              turnosPropios: e.turnosPropios || null,
+              diasVacaciones: (typeof e.diasVacaciones === "number" ? e.diasVacaciones : null)
             });
           });
           lista.sort(function (a, b) { return a.nombre < b.nombre ? -1 : (a.nombre > b.nombre ? 1 : 0); });
@@ -6987,7 +7446,7 @@
               // enviarlos: se envía lo de aquí en vez de aplicar la copia
               // vieja de la nube, que apagaría el cambio sin avisar.
               nubeGuardarAjustesEmpresa().then(function (ok) { if (ok) pintarCierreAdmin(); });
-            } else if (typeof d.cierreAutoActivo === "boolean" || typeof d.mediosDias === "boolean") {
+            } else if (typeof d.cierreAutoActivo === "boolean" || typeof d.mediosDias === "boolean" || typeof d.vacConteo === "string") {
               if (aplicarAjustesEmpresaNube(d)) cambio = true;
             } else {
               nubeGuardarAjustesEmpresa();
@@ -7015,7 +7474,8 @@
           // Y las que viajen de respaldo dentro de «records», por la misma vía.
           nubeSubs.push(refRegistros(empresaId).onSnapshot(aplicarSolicitudesRespaldo, function () {}));
           // El documento de la empresa también: trae su nombre y los ajustes
-          // de empresa del jefe (cierre automático y medios días), para que
+          // de empresa del jefe (cierre automático, medios días y reglas de
+          // vacaciones), para que
           // este aparato los aplique igual que el del jefe. Sin esta
           // suscripción, activar el cierre en el aparato del jefe no
           // encendía nada en el aparato del empleado, que es donde la
