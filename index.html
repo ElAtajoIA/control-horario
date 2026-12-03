@@ -4390,7 +4390,20 @@
             googleTokenResolve = resolve;
             googleTokenReject = reject;
             try {
-              googleTokenClient.requestAccessToken(silencioso ? { prompt: "" } : {});
+              // La cuenta ya registrada en este aparato va como pista (hint) en
+              // cada petición: si en el navegador hay varias cuentas de Google
+              // abiertas y no se dice de cuál es el token, la petición «en
+              // silencio» no puede serlo y Google abre su selector de cuentas en
+              // pantalla (eso era lo que saltaba al pulsar la rueda: el PIN y la
+              // ventana de Google a la vez, sin hacer falta entrar). Con la
+              // pista, el token de esa cuenta se renueva sin enseñar ninguna
+              // ventana; y si un día no se puede renovar así, Google avisa por
+              // el error_callback y en pantalla no sale nada.
+              var opcionesToken = {};
+              var correoRegistrado = (ajustes.google && ajustes.google.email) || "";
+              if (correoRegistrado) opcionesToken.hint = correoRegistrado;
+              if (silencioso) opcionesToken.prompt = "";
+              googleTokenClient.requestAccessToken(opcionesToken);
             } catch (e) {
               googleTokenResolve = null; googleTokenReject = null;
               reject(e);
