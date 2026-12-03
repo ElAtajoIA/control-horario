@@ -1487,13 +1487,13 @@
         }
 
         /* ---------- Invitación por correo al empleado ----------
-           La muestra no envía correos sola (no hay servidor): el botón abre la app de correo
-           del jefe con el destinatario, el asunto y el texto ya escritos. En la v1 real la
-           invitación la recibe el empleado automáticamente al darlo de alta. */
-        var AVISO_INVITACION = "El correo no se envía solo: se abre tu app de correo con el texto y el enlace de tu empresa ya escritos. El empleado lo abre en su móvil, elige su nombre y crea su PIN.";
-        function enviarInvitacion(emp) {
-          if (!emp || !emp.correo) return;
-          var asunto = "Invitación para fichar — Control horario";
+           La invitación se envía sola desde el correo de Google del jefe, con la
+           API de Gmail y el permiso gmail.send que se pide al entrar con Google.
+           Si el envío automático falla (por ejemplo, porque la sesión es anterior
+           al permiso), se abre la app de correo del jefe con el texto ya escrito,
+           como antes, para que la invitación salga igualmente. */
+        var AVISO_INVITACION = "La invitación se envía sola desde tu correo de Google. El empleado la abre en su móvil, elige su nombre y crea su PIN.";
+        function textoInvitacion(emp) {
           var lineas = [];
           lineas.push("Hola, " + emp.nombre + ":");
           lineas.push("");
@@ -1504,7 +1504,54 @@
           lineas.push("Abre la app aquí: " + (enlaceEmpresa() || window.location.href));
           lineas.push("");
           lineas.push("A partir de ahí, ficha con tu nombre y tu PIN cada vez que entres, hagas una pausa, vuelvas o salgas.");
-          window.location.href = "mailto:" + encodeURIComponent(emp.correo) + "?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(lineas.join("\n"));
+          return { asunto: "Invitación para fichar — Control horario", cuerpo: lineas.join("\n") };
+        }
+        function base64urlUtf8(texto) {
+          return btoa(unescape(encodeURIComponent(texto))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        }
+        function enviarInvitacionPorGmail(emp) {
+          var inv = textoInvitacion(emp);
+          var mensaje = "To: " + emp.correo + "\r\n" +
+            "Subject: =?UTF-8?B?" + btoa(unescape(encodeURIComponent(inv.asunto))) + "?=\r\n" +
+            "Content-Type: text/plain; charset=\"UTF-8\"\r\n" +
+            "Content-Transfer-Encoding: 8bit\r\n\r\n" + inv.cuerpo;
+          return asegurarTokenGoogle(true).then(function () {
+            return googleApi("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ raw: base64urlUtf8(mensaje) })
+            });
+          });
+        }
+        function enviarInvitacionPorCorreoApp(emp) {
+          var inv = textoInvitacion(emp);
+          window.location.href = "mailto:" + encodeURIComponent(emp.correo) + "?subject=" + encodeURIComponent(inv.asunto) + "&body=" + encodeURIComponent(inv.cuerpo);
+        }
+        function notaInvitacionEnviada(emp) {
+          var nota = (notasGuardado[emp.id] || "").replace(/Invitación enviada a.*$/, "").replace(/\s+$/, "");
+          notasGuardado[emp.id] = (nota ? nota + " " : "✔ ") + "Invitación enviada a " + emp.correo + ".";
+          if (ultimoAnadidoId === emp.id) {
+            document.getElementById("nuevo-invitacion-texto").textContent = "✔ Invitación enviada a " + emp.correo + ".";
+            document.getElementById("btn-invitacion-nuevo").hidden = true;
+          }
+        }
+        function notaInvitacionFallida(emp) {
+          notasGuardado[emp.id] = "No se ha podido enviar la invitación sola desde tu correo de Google. Vuelve a entrar con Google desde la rueda para dar el permiso de envío. Mientras, se abre tu app de correo para enviarla desde ahí.";
+          if (ultimoAnadidoId === emp.id) {
+            document.getElementById("nuevo-invitacion-texto").textContent = notasGuardado[emp.id];
+            document.getElementById("btn-invitacion-nuevo").hidden = true;
+          }
+        }
+        function enviarInvitacion(emp) {
+          if (!emp || !emp.correo) return;
+          enviarInvitacionPorGmail(emp).then(function () {
+            notaInvitacionEnviada(emp);
+            pintarAdmin();
+          }, function () {
+            notaInvitacionFallida(emp);
+            pintarAdmin();
+            enviarInvitacionPorCorreoApp(emp);
+          });
         }
         function bloqueInvitacionHTML(emp) {
           if (!emp.correo) {
@@ -2204,6 +2251,9 @@
           document.getElementById("btn-invitacion-nuevo").hidden = !correo;
           document.getElementById("nuevo-invitacion").hidden = false;
           pintar();
+          // La invitación sale sola desde el correo de Google del jefe; si el envío
+          // automático falla, se abre su app de correo para enviarla desde ahí.
+          enviarInvitacion(nuevo);
         });
 
         /* ---------- Mi empresa: subir logo, guardar y quitar ----------
@@ -2299,7 +2349,7 @@
            mandan; Drive es solo la copia de archivo. La copia JSON no lleva los PIN de los
            empleados: son solo suyos y el jefe nunca los ve, ni siquiera en su Drive. */
         var GOOGLE_CLIENT_ID = "704836709347-nff77eqsavbfl620sobbbpri4nupjrfc.apps.googleusercontent.com";
-        var GOOGLE_SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets";
+        var GOOGLE_SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/gmail.send";
         var googleToken = null;          // solo en memoria, nunca se guarda
         var googleTokenExpira = 0;
         var googleTokenClient = null;
