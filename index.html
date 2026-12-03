@@ -923,6 +923,100 @@
         </div>
       </section>
 
+      <!-- ============ VISTA ADMINISTRACIÓN DEL EMPLEADO ============ -->
+      <section id="vista-empleado-admin" aria-label="Administración del empleado" hidden>
+        <h2 class="paso">Mi administración</h2>
+        <p class="pin-ayuda" style="margin-bottom:8px;">Este es tu espacio personal. Solo llegas hasta aquí cuando ya has entrado con tu PIN en tu página de empleado.</p>
+        <p class="reg-info" id="emp-admin-nombre"></p>
+
+        <div class="tarjeta" style="margin-top:8px;">
+          <h3>Aspecto</h3>
+          <p class="pin-ayuda" style="margin-bottom:16px;">Elige cómo se ve la app. Es la misma opción de aspecto que hay en la administración del jefe: cada diseño lleva una miniatura de la pantalla de fichar tal y como quedará. Al pulsar uno, se aplica al momento en toda la app y queda guardado en este aparato.</p>
+          <div class="skin-lista" id="skin-lista-empleado">
+            <button type="button" class="skin-opcion" data-skin-val="6" aria-pressed="true">
+              <span class="mini-phone mini-6" aria-hidden="true"><span class="mini-scr">
+                <span class="mini-appbar">Control horario</span>
+                <span class="mini-emp"><span>Empleado</span><span class="mini-emp-name">Ana García</span></span>
+                <span class="mini-clock"><span class="mini-reloj">08:00:00</span></span>
+                <span class="mini-estado-wrap"><span class="mini-estado">Dentro</span></span>
+                <span class="mini-btns"><span class="mini-btn in">Entrar</span><span class="mini-minirow"><span>Pausa</span><span>Volver</span><span>Salir</span></span></span>
+              </span></span>
+              <span class="skin-info">
+                <span class="skin-nombre">6 · Minimalista OpenBot</span>
+                <span class="skin-desc">El diseño de ahora: blanco, una línea fina y un solo botón negro.</span>
+                <span class="skin-swatches" aria-hidden="true"><i style="background:#FFFFFF"></i><i style="background:#000000"></i><i style="background:#E5E5E5"></i></span>
+                <span class="skin-estado">En uso</span>
+              </span>
+            </button>
+            <button type="button" class="skin-opcion" data-skin-val="1" aria-pressed="false">
+              <span class="mini-phone mini-1" aria-hidden="true"><span class="mini-scr">
+                <span class="mini-appbar">¡A fichar!<small>Control horario</small></span>
+                <span class="mini-emp"><span>Empleado</span><span class="mini-emp-name">Ana García <i>▾</i></span></span>
+                <span class="mini-clock"><small>Hora ahora</small><span class="mini-reloj">08:00:00</span></span>
+                <span class="mini-estado">Dentro</span>
+                <span class="mini-btns"><span class="mini-btn in">Entrar</span><span class="mini-btn">Pausa</span><span class="mini-btn">Volver</span><span class="mini-btn out">Salir</span></span>
+              </span></span>
+              <span class="skin-info">
+                <span class="skin-nombre">1 · Amarillo folleto</span>
+                <span class="skin-desc">Amarillo fuerte y letras enormes: se lee desde la otra punta del local.</span>
+                <span class="skin-swatches" aria-hidden="true"><i style="background:#FFD400"></i><i style="background:#111111"></i><i style="background:#FFFFFF"></i></span>
+                <span class="skin-estado">Pulsa para usarlo</span>
+              </span>
+            </button>
+            <button type="button" class="skin-opcion" data-skin-val="2" aria-pressed="false">
+              <span class="mini-phone mini-2" aria-hidden="true"><span class="mini-scr">
+                <span class="mini-appbar">Control horario // Fichar</span>
+                <span class="mini-emp"><span>Empleado</span><span class="mini-emp-name">Ana García <i>▾</i></span></span>
+                <span class="mini-clock"><small>Hora actual</small><span class="mini-reloj">08:00:00</span></span>
+                <span class="mini-estado-wrap"><span class="mini-estado">Dentro</span></span>
+                <span class="mini-btns"><span class="mini-btn in">Entrar</span><span class="mini-btn">Pausa</span><span class="mini-btn">Volver</span><span class="mini-btn out">Salir</span></span>
+              </span></span>
+              <span class="skin-info">
+                <span class="skin-nombre">2 · Reloj industrial oscuro</span>
+                <span class="skin-desc">Un marcador de fábrica oscuro, con el sello en ámbar.</span>
+                <span class="skin-swatches" aria-hidden="true"><i style="background:#0F172A"></i><i style="background:#F59E0B"></i><i style="background:#E2E8F0"></i></span>
+                <span class="skin-estado">Pulsa para usarlo</span>
+              </span>
+            </button>
+            <button type="button" class="skin-opcion" data-skin-val="5" aria-pressed="false">
+              <span class="mini-phone mini-5" aria-hidden="true"><span class="mini-scr">
+                <span class="mini-appbar">Control horario<small>*** Registro de jornada ***</small></span>
+                <span class="mini-sep"></span>
+                <span class="mini-emp"><span>Empleado</span><span class="mini-emp-name">Ana García <i>▾</i></span></span>
+                <span class="mini-sep"></span>
+                <span class="mini-clock"><small>Hora</small><span class="mini-reloj">08:00:00</span></span>
+                <span class="mini-estado-wrap"><span class="mini-estado">Fuera</span></span>
+                <span class="mini-btns"><span class="mini-btn in">Entrar</span><span class="mini-btn">Pausa</span><span class="mini-btn">Volver</span><span class="mini-btn out">Salir</span></span>
+              </span></span>
+              <span class="skin-info">
+                <span class="skin-nombre">5 · Ticket de papel</span>
+                <span class="skin-desc">Como el ticket de la caja de toda la vida: papel, tinta y sello rojo.</span>
+                <span class="skin-swatches" aria-hidden="true"><i style="background:#FAF6EF"></i><i style="background:#1A1A1A"></i><i style="background:#B91C1C"></i></span>
+                <span class="skin-estado">Pulsa para usarlo</span>
+              </span>
+            </button>
+            <button type="button" class="skin-opcion" data-skin-val="7" aria-pressed="false">
+              <span class="mini-phone mini-7" aria-hidden="true"><span class="mini-scr">
+                <span class="mini-appbar">Control horario<small>Turno de noche</small></span>
+                <span class="mini-emp"><span>Empleado</span><span class="mini-emp-name">Ana García <i>▾</i></span></span>
+                <span class="mini-clock"><small>Hora actual</small><span class="mini-reloj">08:00:00</span></span>
+                <span><span class="mini-estado">En pausa</span></span>
+                <span class="mini-btns"><span class="mini-btn in">Entrar</span><span class="mini-btn">Pausa</span><span class="mini-btn">Volver</span><span class="mini-btn out">Salir</span></span>
+              </span></span>
+              <span class="skin-info">
+                <span class="skin-nombre">7 · Turno de noche</span>
+                <span class="skin-desc">Pensado para verse a oscuras: neón suave sobre violeta profundo.</span>
+                <span class="skin-swatches" aria-hidden="true"><i style="background:#1E1B4B"></i><i style="background:#E879F9"></i><i style="background:#22D3EE"></i></span>
+                <span class="skin-estado">Pulsa para usarlo</span>
+              </span>
+            </button>
+          </div>
+          <p class="form-ok" id="aspecto-emp-ok" role="status"></p>
+        </div>
+
+        <button type="button" class="btn-volver-fichar" id="btn-volver-mi-admin">Volver a mi página</button>
+      </section>
+
       <!-- ============ PUERTA CON PIN ============ -->
       <section id="vista-pin" aria-label="Acceso a administración con PIN" hidden>
         <h2 class="paso">Administración protegida con PIN</h2>
@@ -1418,6 +1512,11 @@
             okEl.textContent = aspectoRecienCambiado ? "✔ Diseño cambiado y guardado" : "";
             okEl.className = "form-ok" + (aspectoRecienCambiado ? " visible" : "");
           }
+          var okEmp = document.getElementById("aspecto-emp-ok");
+          if (okEmp) {
+            okEmp.textContent = aspectoRecienCambiado ? "✔ Diseño cambiado y guardado" : "";
+            okEmp.className = "form-ok" + (aspectoRecienCambiado ? " visible" : "");
+          }
         }
         function aplicarSkin(skin, guardar) {
           if (!SKINS_VALIDAS[skin]) skin = "6";
@@ -1850,6 +1949,8 @@
           var badge = document.getElementById("estado-badge");
           var detalleEl = document.getElementById("estado-detalle");
           if (!emp) {
+            var tabAdminSinEmp = document.getElementById("tab-admin");
+            if (tabAdminSinEmp) { tabAdminSinEmp.setAttribute("aria-label", "Administración"); tabAdminSinEmp.setAttribute("title", "Administración"); }
             var quienSinEmp = document.getElementById("quien-bloque");
             if (quienSinEmp) quienSinEmp.hidden = false;
             document.getElementById("fichar-pin").hidden = true;
@@ -1881,6 +1982,14 @@
           }
 
           var puedeFichar = fichajeId === emp.id;
+          // La rueda dentada cambia de nombre según quién está dentro: si el empleado
+          // ya entró con su PIN, la rueda es «Mi administración» (la suya); si no, es
+          // la «Administración» del jefe, como siempre. El icono es el mismo.
+          var tabAdminEmp = document.getElementById("tab-admin");
+          if (tabAdminEmp) {
+            tabAdminEmp.setAttribute("aria-label", puedeFichar ? "Mi administración" : "Administración");
+            tabAdminEmp.setAttribute("title", puedeFichar ? "Mi administración" : "Administración");
+          }
           if (!cambiandoPin) pinModo = pinCreadoDe(emp) ? "entrar" : "crear";
           var mostrarPin = !puedeFichar || cambiandoPin;
           document.getElementById("fichar-pin").hidden = !mostrarPin;
@@ -2473,16 +2582,31 @@
         function pintar() { pintarQR(); pintarPortadaEmpresa(); pintarEmpleado(); if (desbloqueado) pintarAdmin(); }
 
         /* ---------- Vistas y puerta con PIN ---------- */
+        function empleadoDentro() {
+          var emp = empleadoPorId(empleadoActual);
+          return !!(emp && fichajeId === emp.id);
+        }
+        function pintarEmpleadoAdmin() {
+          var emp = empleadoPorId(empleadoActual);
+          var nombreEl = document.getElementById("emp-admin-nombre");
+          if (nombreEl) {
+            nombreEl.textContent = emp ? ("Has entrado como " + emp.nombre + (emp.puesto ? " — " + emp.puesto : "")) : "";
+          }
+          pintarAspecto();
+        }
         function mostrarVista(cual) {
           pararCamara();
           if (cual === "admin" && !desbloqueado) cual = "pin";
+          if (cual === "empleado-admin" && !empleadoDentro()) cual = "empleado";
           document.getElementById("vista-empleado").hidden = cual !== "empleado";
+          document.getElementById("vista-empleado-admin").hidden = cual !== "empleado-admin";
           document.getElementById("vista-pin").hidden = cual !== "pin";
           document.getElementById("vista-google").hidden = cual !== "google";
           document.getElementById("vista-admin").hidden = cual !== "admin";
           document.getElementById("tab-empleado").setAttribute("aria-selected", cual === "empleado" ? "true" : "false");
           document.getElementById("tab-admin").setAttribute("aria-selected", cual === "empleado" ? "false" : "true");
           if (cual === "admin") pintarAdmin();
+          if (cual === "empleado-admin") pintarEmpleadoAdmin();
         }
 
         function pintarPin() {
@@ -2593,7 +2717,15 @@
         document.getElementById("btn-google-puerta-volver").addEventListener("click", function () { mostrarVista("empleado"); });
 
         document.getElementById("tab-empleado").addEventListener("click", function () { mostrarVista("empleado"); });
-        document.getElementById("tab-admin").addEventListener("click", function () { intentarEntrarAdmin(); });
+        document.getElementById("tab-admin").addEventListener("click", function () {
+          // La rueda dentada se mantiene, pero su destino depende de quién está dentro:
+          // si un empleado ya ha entrado con su PIN y está en su página, la rueda abre
+          // SU administración (Mi administración), no la del jefe. Si nadie ha entrado
+          // como empleado, la rueda sigue yendo a la administración del jefe, como siempre.
+          if (empleadoDentro()) { mostrarVista("empleado-admin"); return; }
+          intentarEntrarAdmin();
+        });
+        document.getElementById("btn-volver-mi-admin").addEventListener("click", function () { mostrarVista("empleado"); });
         document.getElementById("btn-volver-fichar").addEventListener("click", function () {
           pinTecleado = "";
           pintarPin();
