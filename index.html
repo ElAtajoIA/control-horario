@@ -6045,11 +6045,36 @@
           if (typeof navigator !== "undefined" && navigator.onLine === false) return;
           colaNube.slice().forEach(function (item) {
             if (item.empresa !== empresaActual) return;
-            refRegistros(item.empresa).doc(item.recordId).set(item.doc, { merge: true }).then(function () {
-              colaNube = colaNube.filter(function (x) {
-                return !(x.recordId === item.recordId && x.empresa === item.empresa && x.doc.actualizado === item.doc.actualizado);
+            var ref = refRegistros(item.empresa).doc(item.recordId);
+            // Antes de subir se lee la copia de la nube y se aplica la misma
+            // precedencia que en aplicarRegistrosNube: la cola se vacía al
+            // suscribirse, antes de que llegue la primera foto de la nube, y
+            // subir a ciegas una copia abierta de un día que la nube ya cerró
+            // lo reabriría para todos. Si la nube ya cerró el día, o tiene
+            // una copia igual o más reciente del mismo estado, la encolada
+            // está superada: se retira sin subir. Si la lectura falla, no se
+            // sube nada en esta pasada: el registro se queda en la cola y se
+            // reintenta al volver internet o en la próxima entrada.
+            ref.get().then(function (doc) {
+              if (doc.exists) {
+                var r = doc.data() || {};
+                var evsNube = (r.eventos || []).slice().sort(function (a, b) { return a.t - b.t; });
+                var nubeCerrado = estadoDe(evsNube) === "fuera";
+                var colaCerrada = estadoDe(item.doc.eventos || []) === "fuera";
+                var superada = (nubeCerrado && !colaCerrada) ||
+                  (nubeCerrado === colaCerrada && (item.doc.actualizado || 0) <= (r.actualizado || 0));
+                if (superada) {
+                  colaNube = colaNube.filter(function (x) { return x !== item; });
+                  guardarColaNube();
+                  return;
+                }
+              }
+              return ref.set(item.doc, { merge: true }).then(function () {
+                colaNube = colaNube.filter(function (x) {
+                  return !(x.recordId === item.recordId && x.empresa === item.empresa && x.doc.actualizado === item.doc.actualizado);
+                });
+                guardarColaNube();
               });
-              guardarColaNube();
             }).catch(function () {});
           });
         }
@@ -6306,19 +6331,65 @@
         function aplicarRegistrosNube(snap) {
           var nuevo = {};
           var ids = {};
+          var nubePorRegistro = {};
           snap.forEach(function (d) {
             var r = d.data() || {};
             if (!r.empleadoId || !r.fecha) return;
             if (!nuevo[r.empleadoId]) nuevo[r.empleadoId] = {};
-            nuevo[r.empleadoId][r.fecha] = (r.eventos || []).slice().sort(function (a, b) { return a.t - b.t; });
+            var evsNube = (r.eventos || []).slice().sort(function (a, b) { return a.t - b.t; });
+            nuevo[r.empleadoId][r.fecha] = evsNube;
             ids[d.id] = r.actualizado || 0;
+            nubePorRegistro[d.id] = { actualizado: r.actualizado || 0, cerrado: estadoDe(evsNube) === "fuera" };
           });
-          // Lo que sigue en la cola (fichado sin internet) manda sobre la copia de la nube.
-          colaNube.forEach(function (item) {
-            if (item.empresa !== empresaActual) return;
-            if (!nuevo[item.empId]) nuevo[item.empId] = {};
-            nuevo[item.empId][item.fecha] = (item.doc.eventos || []).slice();
+          // Precedencia entre la copia de la nube y la que este aparato aún
+          // tiene en la cola (fichado sin internet, pendiente de subir):
+          // - Si la nube ya cerró el día (salida o salida automática) y la
+          //   copia encolada sigue abierta, manda la nube y la encolada se
+          //   retira de la cola. Antes la encolada pisaba SIEMPRE a la de la
+          //   nube, sin mirar horas ni cierres: si su subida fallaba una vez
+          //   (la cola solo se vacía cuando Firestore confirma la escritura,
+          //   y el error se traga en silencio), el aparato enseñaba la
+          //   jornada abierta y contando para siempre, aunque la nube la
+          //   hubiera cerrado, y guardarFichajes volvía a guardar el día
+          //   abierto en el aparato tras cada sincronización (e1,
+          //   3-12-2026: la nube cerraba a las 19:55:32 con salida
+          //   automática y su teléfono seguía contando tras cerrar la
+          //   pestaña del todo y abrirla de nuevo). Y si la subida llegaba
+          //   a salir algún día, habría reabierto el día en la nube para
+          //   todos: por eso la copia superada se retira, no solo se ignora.
+          // - Si la encolada es la que cierra el día y la nube aún lo tiene
+          //   abierto, manda la encolada: un cierre es un hecho, y la copia
+          //   abierta es solo el estado anterior.
+          // - Si las dos están en el mismo estado, manda la más reciente
+          //   (campo «actualizado» de cada copia); la encolada superada se
+          //   retira también, para que no resucite datos viejos al subir.
+          // - Lo que la nube aún no tiene (un fichaje sin internet que
+          //   ningún otro aparato conoce) sigue mandando en este aparato y
+          //   se queda en la cola hasta que suba.
+          var colaCambiada = false;
+          colaNube = colaNube.filter(function (item) {
+            if (item.empresa !== empresaActual) return true;
+            var info = nubePorRegistro[item.recordId];
+            if (!info) {
+              if (!nuevo[item.empId]) nuevo[item.empId] = {};
+              nuevo[item.empId][item.fecha] = (item.doc.eventos || []).slice();
+              return true;
+            }
+            var evsCola = (item.doc.eventos || []).slice().sort(function (a, b) { return a.t - b.t; });
+            var colaCerrada = estadoDe(evsCola) === "fuera";
+            if (info.cerrado && !colaCerrada) { colaCambiada = true; return false; }
+            if (colaCerrada && !info.cerrado) {
+              nuevo[item.empId][item.fecha] = evsCola;
+              return true;
+            }
+            if ((item.doc.actualizado || 0) > info.actualizado) {
+              nuevo[item.empId][item.fecha] = evsCola;
+              return true;
+            }
+            colaCambiada = true;
+            return false;
           });
+          if (colaCambiada) guardarColaNube();
           datos = nuevo;
           guardarFichajes();
           pintar();
