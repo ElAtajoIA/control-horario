@@ -1976,8 +1976,8 @@
         }
         function turnoPartidoGuardado(t) {
           function hv(v, d) { return (t && typeof v === "string" && minutosDeHora(v) !== null) ? v : d; }
-          if (!t || typeof t !== "object") return { e1: "09:00", s1: "14:00", e2: "17:00", s2: "20:00" };
-          return { e1: hv(t.e1, "09:00"), s1: hv(t.s1, "14:00"), e2: hv(t.e2, "17:00"), s2: hv(t.s2, "20:00") };
+          if (!t || typeof t !== "object") return { e1: "09:00", s1: "14:00", e2: "16:00", s2: "19:00" };
+          return { e1: hv(t.e1, "09:00"), s1: hv(t.s1, "14:00"), e2: hv(t.e2, "16:00"), s2: hv(t.s2, "19:00") };
         }
         ajustes.turnos.manana = turnoSimpleGuardado(ajustes.turnos.manana, "08:00", "15:00");
         ajustes.turnos.tarde = turnoSimpleGuardado(ajustes.turnos.tarde, "15:00", "22:00");
@@ -2615,7 +2615,7 @@
         var DEFECTOS_TIPO = {
           M: { e1: "08:00", s1: "15:00", e2: "", s2: "" },
           T: { e1: "15:00", s1: "22:00", e2: "", s2: "" },
-          P: { e1: "09:00", s1: "14:00", e2: "17:00", s2: "20:00" }
+          P: { e1: "09:00", s1: "14:00", e2: "16:00", s2: "19:00" }
         };
         function horasContratoDe(emp) {
           var h = parseFloat(emp && emp.horasContrato);
@@ -3320,6 +3320,7 @@
             '<div class="horario-semana">' +
             '<button type="button" class="btn-semana" data-semana="M">Semana de mañanas</button>' +
             '<button type="button" class="btn-semana" data-semana="T">Semana de tardes</button>' +
+            '<button type="button" class="btn-semana" data-semana="P">Semana de mañana y tarde</button>' +
             '<button type="button" class="btn-semana" data-semana="">Quitar horario</button>' +
             '</div>' +
             filas +
@@ -3330,10 +3331,14 @@
           fila.querySelector(".tramo1").hidden = !tipo;
           fila.querySelector(".tramo2").hidden = tipo !== "P";
           if (conDefectos && tipo) {
+            // Al elegir un turno se ponen LAS horas de ese turno, sustituyendo las
+            // que hubiera: si solo se rellenaran los huecos, al pasar de «Tarde» a
+            // «Mañana y tarde» se quedaría la «mañana» de 15:00 a 22:00 con la tarde
+            // metida dentro, un horario mezclado e imposible de guardar.
             var def = DEFECTOS_TIPO[tipo];
             ["e1", "s1", "e2", "s2"].forEach(function (k) {
               var inp = fila.querySelector('[data-h="' + k + '"]');
-              if (inp && !inp.value && def[k]) inp.value = def[k];
+              if (inp && def[k]) inp.value = def[k];
             });
           }
         }
@@ -3807,6 +3812,20 @@
           document.getElementById("tab-admin").setAttribute("aria-selected", cual === "empleado" ? "false" : "true");
           if (cual === "admin") pintarAdmin();
           if (cual === "empleado-admin") pintarEmpleadoAdmin();
+          if (cual === "pin") {
+            // Al pedir el PIN de administrador, la pantalla baja sola hasta el
+            // teclado del PIN: sin esto la vista cambiaba pero la página se
+            // quedaba donde estaba y el teclado no se veía para teclear.
+            var reducirMovPin = false;
+            try { reducirMovPin = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (eMovPin) {}
+            var comportamientoPin = reducirMovPin ? "auto" : "smooth";
+            setTimeout(function () {
+              try {
+                var vistaPin = document.getElementById("vista-pin");
+                if (vistaPin && !vistaPin.hidden) vistaPin.scrollIntoView({ behavior: comportamientoPin, block: "start" });
+              } catch (eScrollPin) {}
+            }, 80);
+          }
         }
 
         function pintarPin() {
@@ -4417,6 +4436,18 @@
             // empleado no llegaría a Firestore en toda la sesión.
             nubeEntrarConTokenGoogle(googleToken);
             return Promise.resolve();
+          }
+          if (silencioso) {
+            // En silencio DE VERDAD: la petición «sin ventana» de Google no
+            // existe — aunque se le pase prompt vacío, su cliente llega a
+            // abrir la ventana un instante (el amago que se veía al pulsar la
+            // rueda, a la vez que el PIN). Así que en segundo plano no se
+            // pide ningún token: sin sesión viva se deja estar, sin enseñar
+            // nada, y el token solo se pide cuando el jefe pulsa «Entrar con
+            // Google» o «Reconectar con Google», que es cuando la ventana de
+            // Google sí toca. Los datos siguen guardados en este aparato y
+            // Drive se pondrá al día en cuanto haya sesión.
+            return Promise.reject(new Error("sin-sesion-viva"));
           }
           return pedirTokenGoogle(silencioso);
         }
