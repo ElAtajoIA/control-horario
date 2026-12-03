@@ -287,6 +287,38 @@
         background: var(--bg); border: 1px solid var(--control); color: var(--ink);
         font-size: 19px; font-family: inherit; border-radius: 0;
       }
+      .campo select {
+        width: 100%; min-height: 54px; padding: 10px 14px;
+        background: var(--bg); border: 1px solid var(--control); color: var(--ink);
+        font-size: 19px; font-family: inherit; border-radius: 0;
+      }
+      select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+      body[data-skin="1"] .campo select { border: 2px solid #111111; background: #FFFFFF; }
+      body[data-skin="2"] .campo select { background: #0F172A; border-color: #475569; }
+      body[data-skin="5"] .campo select { border: 2px solid #1A1A1A; background: transparent; }
+      body[data-skin="7"] .campo select { border-radius: 10px; background: rgba(30,27,75,0.65); border-color: rgba(165,180,252,0.55); }
+      /* Solicitudes de vacaciones: aviso de pendientes en el menú del jefe y filas */
+      .sol-aviso {
+        display: inline-block; margin-left: 8px; padding: 2px 10px;
+        background: #C81E1E; color: #FFFFFF; border-radius: 999px;
+        font-size: 15px; font-weight: 700; vertical-align: middle; white-space: nowrap;
+      }
+      body[data-skin="2"] .sol-aviso { background: #DC2626; }
+      .sol-fila {
+        padding: 14px 0; border-top: 1px solid var(--line); font-size: 18px;
+        display: flex; flex-direction: column; gap: 6px;
+      }
+      .sol-fila .sol-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+      .sol-fila .sol-nombre { font-weight: 700; }
+      .sol-estado { font-weight: 700; }
+      .sol-estado.pendiente { color: var(--accent-text); }
+      .sol-estado.aprobada { color: #15803D; }
+      body[data-skin="2"] .sol-estado.aprobada, body[data-skin="7"] .sol-estado.aprobada { color: #4ADE80; }
+      .sol-estado.rechazada { color: #C81E1E; }
+      body[data-skin="2"] .sol-estado.rechazada { color: #F87171; }
+      body[data-skin="7"] .sol-estado.rechazada { color: #FDA4AF; }
+      .sol-botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+      .sol-botones .btn-borrar-emp { margin-left: 0; }
       .campo input.pin-input { letter-spacing: .35em; max-width: 260px; }
       .form-error { display: none; font-size: 17px; font-weight: 600; color: var(--ink); margin: 4px 0 10px; }
       .form-error.visible { display: block; }
@@ -1076,6 +1108,42 @@
           <p class="form-ok" id="aspecto-emp-ok" role="status"></p>
         </div>
 
+        <div class="tarjeta">
+          <h3>Vacaciones</h3>
+          <p class="pin-ayuda" style="margin-bottom:16px;">Pide tus vacaciones aquí: eliges las fechas, si es el día completo o medio día (solo si tu jefe lo ha activado) y un comentario si quieres. La solicitud le llega a tu jefe dentro de su menú de Administración, en «Solicitudes»: no hace falta ningún correo. Ahí la aprueba o la rechaza con una nota, y aquí abajo verás su respuesta.</p>
+          <div class="campo">
+            <label for="vac-desde">Desde</label>
+            <input type="date" id="vac-desde" />
+          </div>
+          <div class="campo">
+            <label for="vac-hasta">Hasta</label>
+            <input type="date" id="vac-hasta" />
+          </div>
+          <div class="campo">
+            <label for="vac-duracion">Día completo o medio día</label>
+            <select id="vac-duracion">
+              <option value="completo">Día completo</option>
+              <option value="medio" id="vac-opcion-medio" hidden>Medio día</option>
+            </select>
+          </div>
+          <div class="campo" id="vac-parte-campo" hidden>
+            <label for="vac-parte">¿Qué medio día?</label>
+            <select id="vac-parte">
+              <option value="manana">Por la mañana</option>
+              <option value="tarde">Por la tarde</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="vac-comentario">Comentario (opcional)</label>
+            <textarea id="vac-comentario" rows="2" placeholder="Si quieres, escribe algo para tu jefe"></textarea>
+          </div>
+          <p class="form-error" id="vac-error"></p>
+          <p class="form-ok" id="vac-ok" role="status"></p>
+          <button type="button" class="btn-guardar" id="btn-solicitar-vac">Solicitar vacaciones</button>
+          <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Mis solicitudes</h3>
+          <div id="mis-solicitudes-lista"></div>
+        </div>
+
         <button type="button" class="btn-volver-fichar" id="btn-volver-mi-admin">Volver a mi página</button>
       </section>
 
@@ -1179,6 +1247,31 @@
           <button type="button" class="btn-guardar" id="btn-enviar-correo">Enviar por correo</button>
           <p class="nota-final">Al pulsar «Enviar por correo» se abre tu app de correo con el destinatario, el asunto y el resumen ya escritos. Adjunta el archivo Excel que acabas de descargar. En la versión real ese envío irá con el archivo ya adjunto desde la app, sin tener que adjuntarlo a mano.</p>
           <p class="nota-final">En la versión real los registros se guardan también en Google Sheets, en la hoja del jefe, y desde aquí se descargan cuando los pida Inspección de Trabajo.</p>
+        </div>
+        </div>
+
+        <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-solicitudes"><span>Solicitudes<span class="sol-aviso" id="solicitudes-aviso" hidden></span></span><span class="flecha" aria-hidden="true">▸</span></button></h2>
+        <div class="cuerpo-plegable" id="cuerpo-solicitudes" hidden>
+        <div class="tarjeta" style="margin-top:0;">
+          <p style="margin:0 0 12px; font-size:18px;"><strong>Las vacaciones que te pide tu equipo llegan aquí.</strong> Cuando un empleado solicita vacaciones desde su «Mi administración», la solicitud aparece en esta sección y junto a «Solicitudes», aquí arriba, verás cuántas tienes pendientes de responder: ese es el aviso, dentro de tu menú de Administración. No hace falta ningún correo, y llega en vivo, como los fichajes.</p>
+          <p class="pin-ayuda" style="margin-bottom:6px;">Aprueba o rechaza cada solicitud con una nota corta si quieres: el empleado verá tu respuesta en su pantalla. <strong>Un día de vacaciones aprobado no cuenta como «no fichar»</strong>: no quita puntos negativos, no cuenta como jornada incompleta ni como retraso, no se cierra automáticamente, y en Registros y en el Excel sale como «Vacaciones», para que el mes quede completo. Un medio día aprobado cuenta como medio día, no como jornada incompleta.</p>
+          <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Medios días</h3>
+          <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Tú decides si se pueden pedir medios días.</strong> Viene apagado: si lo dejas así, en el formulario del empleado solo sale el día completo. Si lo enciendes, el empleado podrá pedir también medio día, por la mañana o por la tarde.</p>
+          <div class="modo-lista" id="medios-lista">
+            <button type="button" class="modo-opcion medios-opcion" data-medios-val="si" aria-pressed="false">
+              <span class="modo-nombre">Permitir medios días</span>
+              <span class="modo-desc">El empleado puede pedir el día completo o medio día (por la mañana o por la tarde).</span>
+              <span class="modo-estado">Pulsa para usarlo</span>
+            </button>
+            <button type="button" class="modo-opcion medios-opcion" data-medios-val="no" aria-pressed="true">
+              <span class="modo-nombre">Solo días completos</span>
+              <span class="modo-desc">Como por defecto: las vacaciones se piden por días completos, sin medios días.</span>
+              <span class="modo-estado">En uso</span>
+            </button>
+          </div>
+          <p class="form-ok" id="medios-ok" role="status"></p>
+          <h3 style="margin:26px 0 6px; font-size:22px; font-weight:600;">Solicitudes recibidas</h3>
+          <div id="solicitudes-admin-lista"></div>
         </div>
         </div>
 
@@ -1889,6 +1982,59 @@
         ajustes.turnos.partido = turnoPartidoGuardado(ajustes.turnos.partido);
         var turnosEmpresaRecienGuardados = false;
         var notasTurnos = {}; // id de empleado -> confirmación visible en su bloque del calendario
+        // Vacaciones: solo hay un tipo de solicitud, «Vacaciones» (sin permiso
+        // ni asunto propio; la baja médica no se pide aquí, que es dato de
+        // salud). La solicitud la crea el empleado en su «Mi administración» y
+        // vive en ajustes.solicitudes en este aparato y en la nube de la
+        // empresa (Firestore, colección «solicitudes»), igual que los
+        // fichajes: el jefe la ve en Administración → «Solicitudes», con el
+        // aviso de pendientes dentro de su menú, y la aprueba o la rechaza
+        // con una nota corta; el empleado ve la respuesta en su pantalla.
+        // Sin correo y sin chat: la solicitud con su comentario y la nota del
+        // jefe ya cubren pedir y contestar. Los medios días los decide el
+        // jefe (Administración → «Solicitudes» → «Permitir medios días»),
+        // apagados por defecto: apagados, en el formulario del empleado solo
+        // sale el día completo; encendidos, también medio día (mañana/tarde).
+        if (!ajustes.vacaciones || typeof ajustes.vacaciones !== "object") ajustes.vacaciones = {};
+        if (typeof ajustes.vacaciones.mediosDias !== "boolean") ajustes.vacaciones.mediosDias = false;
+        if (!Array.isArray(ajustes.solicitudes)) ajustes.solicitudes = [];
+        var mediosRecienGuardado = false;
+        var vacRecienEnviada = false;
+        function solicitudesDe(empId) {
+          return (ajustes.solicitudes || []).filter(function (s) { return s && s.empleadoId === empId; });
+        }
+        function solicitudesPendientes() {
+          return (ajustes.solicitudes || []).filter(function (s) { return s && s.estado === "pendiente"; });
+        }
+        // Qué vacaciones aprobadas tocan un día concreto de un empleado:
+        // null si ninguna; si no, { duracion: "completo" } o
+        // { duracion: "medio", parte: "manana" | "tarde" }. El día completo
+        // manda sobre el medio día si hubiera dos solicitudes aprobadas.
+        function vacacionesDia(empId, claveFecha) {
+          var medio = null;
+          var lista = ajustes.solicitudes || [];
+          for (var i = 0; i < lista.length; i++) {
+            var s = lista[i];
+            if (!s || s.empleadoId !== empId || s.estado !== "aprobada") continue;
+            if (claveFecha < s.desde || claveFecha > s.hasta) continue;
+            if (s.duracion === "medio") { if (!medio) medio = { duracion: "medio", parte: s.parte === "tarde" ? "tarde" : "manana" }; }
+            else return { duracion: "completo" };
+          }
+          return medio;
+        }
+        function esVacacionesCompleto(empId, claveFecha) {
+          var v = vacacionesDia(empId, claveFecha);
+          return !!v && v.duracion === "completo";
+        }
+        function textoSolicitudFechas(s) {
+          if (s.desde === s.hasta) return fechaLegible(s.desde);
+          return "del " + fechaLegible(s.desde) + " al " + fechaLegible(s.hasta);
+        }
+        function textoSolicitudDuracion(s) {
+          if (s.duracion === "medio") return "Medio día · por la " + (s.parte === "tarde" ? "tarde" : "mañana");
+          return s.desde === s.hasta ? "Día completo" : "Días completos";
+        }
+        var SOL_ESTADO_TEXTO = { pendiente: "Pendiente", aprobada: "Aprobada", rechazada: "Rechazada" };
         function objetivoMinutosFecha(emp, claveFecha) {
           var partes = String(claveFecha).split("-");
           if (partes.length !== 3) return Math.round(horasContratoDe(emp) * 60);
@@ -1896,9 +2042,17 @@
           var segs = segmentosDeFecha(emp, fecha);
           var min = segs.length ? minutosSegmentos(segs) : 0;
           if (min <= 0) min = Math.round(horasContratoDe(emp) * 60);
+          // Vacaciones aprobadas: el día completo no pide horas (0) y el medio
+          // día pide la mitad: así ni cuenta como jornada incompleta ni se
+          // cierra antes de tiempo por el cierre automático.
+          var vacF = vacacionesDia(emp.id, claveFecha);
+          if (vacF) min = vacF.duracion === "completo" ? 0 : Math.round(min / 2);
           return min;
         }
         function diaCompletoPuntos(emp, claveFecha) {
+          // Un día de vacaciones completo no es una jornada trabajada: ni suma
+          // puntos por completarla ni los quita por no fichar.
+          if (esVacacionesCompleto(emp.id, claveFecha)) return false;
           var eventos = ((datos[emp.id] || {})[claveFecha]) || [];
           if (!eventos.length) return false;
           var hayEntrada = false, haySalida = false;
@@ -1977,8 +2131,17 @@
             if (!primeraEntrada) return;
             var segs = segmentosDeFecha(emp, fecha);
             if (!segs.length) return;
+            // Vacaciones aprobadas ese día: el día completo nunca es retraso;
+            // el medio día de mañana retrasa la hora que toca a cuando acaba
+            // la mañana (el segundo tramo, o la mitad del tramo único).
+            var vacR = vacacionesDia(emp.id, clave);
+            if (vacR && vacR.duracion === "completo") return;
             var schedMin = minutosDeHora(segs[0].e);
             if (schedMin === null) return;
+            if (vacR && vacR.duracion === "medio" && vacR.parte === "manana") {
+              if (segs.length >= 2 && minutosDeHora(segs[1].e) !== null) schedMin = minutosDeHora(segs[1].e);
+              else schedMin += Math.round(minutosSegmentos(segs) / 2);
+            }
             var entFecha = new Date(primeraEntrada.t);
             var entMin = entFecha.getHours() * 60 + entFecha.getMinutes();
             if (entMin > schedMin + 5) {
@@ -2005,10 +2168,15 @@
           cadaDiaEnRango(desde, hasta, function (fecha, clave) {
             if (clave > hoy) return;
             var esHoy = clave === hoy;
+            // Vacaciones aprobadas: el día completo no quita puntos por
+            // ningún motivo; el medio día sin fichajes tampoco es «no
+            // fichar» (cuenta como medio día, no como jornada incompleta).
+            var vacN = vacacionesDia(emp.id, clave);
+            if (vacN && vacN.duracion === "completo") return;
             var eventos = porDia[clave] || [];
             var segs = segmentosDeFecha(emp, fecha);
             if (!eventos.length) {
-              if (!esHoy && segs.length) sinFichar++;
+              if (!esHoy && segs.length && !vacN) sinFichar++;
               return;
             }
             var hayEntrada = false, haySalida = false, primeraEntrada = null;
@@ -2018,6 +2186,10 @@
             });
             if (segs.length && primeraEntrada) {
               var schedMin = minutosDeHora(segs[0].e);
+              if (vacN && vacN.duracion === "medio" && vacN.parte === "manana" && schedMin !== null) {
+                if (segs.length >= 2 && minutosDeHora(segs[1].e) !== null) schedMin = minutosDeHora(segs[1].e);
+                else schedMin += Math.round(minutosSegmentos(segs) / 2);
+              }
               var entFecha = new Date(primeraEntrada.t);
               var entMin = entFecha.getHours() * 60 + entFecha.getMinutes();
               if (schedMin !== null && entMin > schedMin + 5) tarde++;
@@ -2195,6 +2367,118 @@
               (n.extraImporte > 0 ? ' de ' + eurosTexto(n.extraImporte) + (n.topado ? ' (tope alcanzado)' : '') + ' · le quedan ' + eurosTexto(n.queda) : ' · sin extra definido: no se descuenta nada') +
               '</span>';
             listaNeg.appendChild(filaNeg);
+          });
+        }
+        /* ---------- Vacaciones: el formulario y las respuestas del empleado ---------- */
+        function pintarVacacionesEmpleado() {
+          var emp = empleadoPorId(empleadoActual);
+          var lista = document.getElementById("mis-solicitudes-lista");
+          // Medios días: la opción solo sale en el formulario si el jefe los
+          // ha permitido en Administración → «Solicitudes»; si no, solo se
+          // puede pedir el día completo.
+          var opMedio = document.getElementById("vac-opcion-medio");
+          var selDur = document.getElementById("vac-duracion");
+          var permitidos = ajustes.vacaciones.mediosDias === true;
+          if (opMedio) opMedio.hidden = !permitidos;
+          if (selDur && !permitidos && selDur.value === "medio") selDur.value = "completo";
+          var parteCampo = document.getElementById("vac-parte-campo");
+          if (parteCampo && selDur) parteCampo.hidden = !(permitidos && selDur.value === "medio");
+          var hoyV = hoyClave();
+          var dEl = document.getElementById("vac-desde");
+          var hEl = document.getElementById("vac-hasta");
+          if (dEl && !dEl.value) dEl.value = hoyV;
+          if (hEl && !hEl.value) hEl.value = hoyV;
+          var okEl = document.getElementById("vac-ok");
+          if (okEl) {
+            okEl.textContent = vacRecienEnviada ? "✔ Solicitud enviada: tu jefe la verá en «Solicitudes», dentro de su menú de Administración." : "";
+            okEl.className = "form-ok" + (vacRecienEnviada ? " visible" : "");
+          }
+          if (!lista) return;
+          if (!emp) { lista.innerHTML = '<p class="vacio">Entra con tu PIN para ver tus solicitudes.</p>'; return; }
+          var mias = solicitudesDe(emp.id).slice().sort(function (a, b) { return (b.creadaEn || 0) - (a.creadaEn || 0); });
+          if (!mias.length) {
+            lista.innerHTML = '<p class="vacio">Todavía no has pedido vacaciones. Cuando pidas unas, aquí verás si tu jefe las ha aprobado o rechazado.</p>';
+            return;
+          }
+          lista.innerHTML = "";
+          mias.forEach(function (s) {
+            var fila = document.createElement("div");
+            fila.className = "sol-fila";
+            fila.innerHTML = '<div class="sol-cab"><span class="sol-nombre">Vacaciones · ' + esc(textoSolicitudFechas(s)) + '</span>' +
+              '<span>' + esc(textoSolicitudDuracion(s)) + '</span>' +
+              '<span class="sol-estado ' + esc(s.estado) + '">' + (SOL_ESTADO_TEXTO[s.estado] || s.estado) + '</span></div>' +
+              (s.comentario ? '<span>Tu comentario: ' + esc(s.comentario) + '</span>' : "") +
+              (s.notaJefe ? '<span>Respuesta de tu jefe: <strong>' + esc(s.notaJefe) + '</strong></span>' : "");
+            lista.appendChild(fila);
+          });
+        }
+        /* ---------- Vacaciones: la sección «Solicitudes» del jefe ----------
+           Aquí llegan las solicitudes, en vivo como los fichajes, y aquí está
+           el aviso: junto al título «Solicitudes» del menú de Administración
+           sale cuántas hay pendientes de responder. El jefe aprueba o rechaza
+           con una nota corta, y aquí mismo enciende o apaga los medios días. */
+        function pintarSolicitudesAdmin() {
+          var aviso = document.getElementById("solicitudes-aviso");
+          var pend = solicitudesPendientes().length;
+          if (aviso) {
+            aviso.hidden = pend === 0;
+            aviso.textContent = pend ? (pend + (pend === 1 ? " pendiente" : " pendientes")) : "";
+          }
+          var ops = document.querySelectorAll(".medios-opcion");
+          for (var i = 0; i < ops.length; i++) {
+            var activa = (ops[i].getAttribute("data-medios-val") === "si") === (ajustes.vacaciones.mediosDias === true);
+            ops[i].classList.toggle("activa", activa);
+            ops[i].setAttribute("aria-pressed", activa ? "true" : "false");
+            var est = ops[i].querySelector(".modo-estado");
+            if (est) est.textContent = activa ? "En uso" : "Pulsa para usarlo";
+          }
+          var okM = document.getElementById("medios-ok");
+          if (okM) {
+            okM.textContent = mediosRecienGuardado ? (ajustes.vacaciones.mediosDias ? "✔ Guardado: los empleados ya pueden pedir medios días" : "✔ Guardado: solo se pueden pedir días completos") : "";
+            okM.className = "form-ok" + (mediosRecienGuardado ? " visible" : "");
+          }
+          var lista = document.getElementById("solicitudes-admin-lista");
+          if (!lista) return;
+          var activoEl = document.activeElement;
+          if (activoEl && lista.contains(activoEl)) return; // no repintar mientras el jefe escribe la nota
+          var todas = (ajustes.solicitudes || []).slice().sort(function (a, b) { return (b.creadaEn || 0) - (a.creadaEn || 0); });
+          if (!todas.length) {
+            lista.innerHTML = '<p class="vacio">Todavía no ha llegado ninguna solicitud. Cuando un empleado pida vacaciones desde su «Mi administración», aparecerá aquí y verás el aviso de pendientes junto a «Solicitudes».</p>';
+            return;
+          }
+          lista.innerHTML = "";
+          todas.forEach(function (s) {
+            var fila = document.createElement("div");
+            fila.className = "sol-fila";
+            var cab = '<div class="sol-cab"><span class="sol-nombre">' + esc(s.empleadoNombre || "") + '</span>' +
+              '<span>Vacaciones · ' + esc(textoSolicitudFechas(s)) + '</span>' +
+              '<span>' + esc(textoSolicitudDuracion(s)) + '</span>' +
+              '<span class="sol-estado ' + esc(s.estado) + '">' + (SOL_ESTADO_TEXTO[s.estado] || s.estado) + '</span></div>' +
+              (s.comentario ? '<span>Comentario del empleado: ' + esc(s.comentario) + '</span>' : "");
+            if (s.estado === "pendiente") {
+              fila.innerHTML = cab +
+                '<div class="campo" style="margin:6px 0 0;"><label>Tu nota (opcional)</label><input type="text" data-sol-nota autocomplete="off" placeholder="Una nota corta para el empleado" /></div>' +
+                '<div class="sol-botones"><button type="button" class="btn-guardar" data-sol-accion="aprobada">Aprobar</button>' +
+                '<button type="button" class="btn-borrar-emp" data-sol-accion="rechazada">Rechazar</button></div>';
+              var btns = fila.querySelectorAll("[data-sol-accion]");
+              for (var b = 0; b < btns.length; b++) {
+                (function (btn) {
+                  btn.addEventListener("click", function () {
+                    var notaInp = fila.querySelector("[data-sol-nota]");
+                    s.notaJefe = notaInp ? notaInp.value.replace(/^\s+|\s+$/g, "") : "";
+                    s.estado = btn.getAttribute("data-sol-accion");
+                    s.respondidaEn = Date.now();
+                    guardarAjustes();
+                    nubeGuardarSolicitud(s);
+                    pintarSolicitudesAdmin();
+                    pintar();
+                  });
+                })(btns[b]);
+              }
+            } else {
+              fila.innerHTML = cab + (s.notaJefe ? '<span>Tu nota: <strong>' + esc(s.notaJefe) + '</strong></span>' : "");
+            }
+            lista.appendChild(fila);
           });
         }
         function esc(s) {
@@ -2452,11 +2736,11 @@
         }
 
         // Minutos que tocan hoy: los del horario de hoy si lo hay; si no, las horas de contrato.
+        // Pasa por objetivoMinutosFecha para que las vacaciones aprobadas de
+        // hoy manden igual que las de cualquier otro día (0 el día completo,
+        // la mitad el medio día).
         function objetivoMinutosHoy(emp) {
-          var segs = segmentosDeFecha(emp, new Date());
-          var min = segs.length ? minutosSegmentos(segs) : 0;
-          if (min <= 0) min = Math.round(horasContratoDe(emp) * 60);
-          return min;
+          return objetivoMinutosFecha(emp, hoyClave());
         }
 
         var ETIQUETAS = { entrada: "Entrada", pausa: "Pausa", volver: "Vuelta de la pausa", salida: "Salida", salida_auto: "Salida automática" };
@@ -2535,6 +2819,9 @@
               var eventos = porDia[claveFecha];
               if (!eventos || !eventos.length) return;
               if (estadoDe(eventos) === "fuera") return;
+              // Un día de vacaciones completo no se cierra automáticamente:
+              // no hay jornada que cerrar.
+              if (esVacacionesCompleto(emp.id, claveFecha)) return;
               // La regla del mismo aparato: si la entrada de ese día lleva la
               // marca de otro aparato, este no puede cerrarla. Las entradas
               // antiguas, sin marca, las cierra el aparato que las revise.
@@ -2768,6 +3055,15 @@
           var trabajado = trabajadoMs(eventos);
           var restoMs = objetivoMs - trabajado;
           grande.className = "ca-grande digital-bomba";
+          var vacHoyCA = vacacionesDia(emp.id, hoyClave());
+          if (vacHoyCA && !eventos.length) {
+            etiqueta.textContent = vacHoyCA.duracion === "completo" ? "Hoy tienes vacaciones" : "Hoy tienes medio día de vacaciones";
+            grande.textContent = duracionDigital(objetivoMs);
+            detalle.textContent = vacHoyCA.duracion === "completo"
+              ? "Día de vacaciones aprobado por tu jefe: hoy no tienes que fichar."
+              : "Medio día aprobado, por la " + (vacHoyCA.parte === "tarde" ? "tarde" : "mañana") + ": hoy te tocan " + duracionTexto(objetivoMs) + " de trabajo.";
+            return;
+          }
           if (!eventos.length) {
             etiqueta.textContent = "Te quedan";
             grande.textContent = duracionDigital(objetivoMs);
@@ -2833,6 +3129,8 @@
             var autoEvHoy = null;
             eventos.forEach(function (e) { if (e.tipo === "salida_auto") autoEvHoy = e; });
             var cierreTxt = "";
+            var vacHoy = vacacionesDia(emp.id, hoyClave());
+            if (vacHoy) cierreTxt += '<div>Hoy: <strong>Vacaciones' + (vacHoy.duracion === "medio" ? " (medio día, por la " + (vacHoy.parte === "tarde" ? "tarde" : "mañana") + ")" : "") + '</strong></div>';
             if (autoEvHoy) cierreTxt += '<div>Cierre automático: <strong>' + horaTexto(autoEvHoy.t) + '</strong></div>';
             if (extraHoyMs >= 60000) cierreTxt += '<div>Horas extra hoy: <strong>' + duracionTexto(extraHoyMs) + '</strong></div>';
             var tramosTxt = "";
@@ -3449,6 +3747,7 @@
           pintarPuesto();
           pintarPuntosAdmin();
           pintarCierreAdmin();
+          pintarSolicitudesAdmin();
           if (!hayFocoEnAdmin()) { pintarEmpleadosAdmin(); pintarTurnosAdmin(); }
         }
 
@@ -3491,6 +3790,7 @@
             nombreEl.textContent = emp ? ("Has entrado como " + emp.nombre + (emp.puesto ? " — " + emp.puesto : "")) : "";
           }
           pintarAspecto();
+          pintarVacacionesEmpleado();
         }
         function mostrarVista(cual) {
           pararCamara();
@@ -4217,6 +4517,16 @@
             var hasta = d.dia === hoy ? Date.now() : new Date(d.dia + "T23:59:59").getTime();
             filas.push([fechaLegible(d.dia), d.nombre, entrada, salida, pausas.join(", "), duracionTexto(trabajadoMs(evs, hasta))]);
           });
+          // Los días de vacaciones aprobados también van a la hoja de Drive,
+          // como «Vacaciones», para que el mes quede completo.
+          ajustes.empleados.forEach(function (emp) {
+            (ajustes.solicitudes || []).forEach(function (s) {
+              if (!s || s.empleadoId !== emp.id || s.estado !== "aprobada") return;
+              cadaDiaEnRango(s.desde, s.hasta, function (fecha, clave) {
+                filas.push([fechaLegible(clave), emp.nombre, s.duracion === "medio" ? "Vacaciones (medio día)" : "Vacaciones", "", "", ""]);
+              });
+            });
+          });
           return filas;
         }
         function actualizarHojaGoogle() {
@@ -4243,7 +4553,8 @@
             guardado: new Date().toISOString(),
             empresa: ajustes.empresa,
             empleados: empleados,
-            fichajes: datos
+            fichajes: datos,
+            solicitudes: ajustes.solicitudes || []
           }, null, 2);
         }
         function actualizarJSONGoogle() {
@@ -5035,6 +5346,21 @@
             var descTxt = (Math.round((Number(neg.descuento) || 0) * 100) / 100).toLocaleString("es-ES", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
             filas.push([fechaLegible(f.fecha), f.empleado, f.tipo, f.hora, String(neg.puntos), descTxt]);
           });
+          // Los días de vacaciones aprobados salen también en el informe, como
+          // «Vacaciones», aunque ese día no haya fichajes: así el mes queda
+          // completo para Inspección, sin huecos que parezcan días sin fichar.
+          ajustes.empleados.forEach(function (emp) {
+            (ajustes.solicitudes || []).forEach(function (s) {
+              if (!s || s.empleadoId !== emp.id || s.estado !== "aprobada") return;
+              var dIni = (desde && s.desde < desde) ? desde : s.desde;
+              var dFin = (hasta && s.hasta > hasta) ? hasta : s.hasta;
+              cadaDiaEnRango(dIni, dFin, function (fecha, clave) {
+                var negV = negPorNombre[emp.nombre] || { puntos: 0, descuento: 0 };
+                var descV = (Math.round((Number(negV.descuento) || 0) * 100) / 100).toLocaleString("es-ES", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+                filas.push([fechaLegible(clave), emp.nombre, s.duracion === "medio" ? "Vacaciones (medio día · " + (s.parte === "tarde" ? "tarde" : "mañana") + ")" : "Vacaciones", "—", String(negV.puntos), descV]);
+              });
+            });
+          });
           return filas;
         }
         (function fechasPorDefecto() {
@@ -5321,6 +5647,71 @@
         }
         pintarCierreAdmin();
 
+        /* ---------- Vacaciones: enviar la solicitud (empleado) y medios días (jefe) ---------- */
+        var selVacDur = document.getElementById("vac-duracion");
+        if (selVacDur) selVacDur.addEventListener("change", function () { pintarVacacionesEmpleado(); });
+        document.getElementById("btn-solicitar-vac").addEventListener("click", function () {
+          var errEl = document.getElementById("vac-error");
+          errEl.textContent = "";
+          errEl.className = "form-error";
+          var emp = empleadoPorId(empleadoActual);
+          if (!emp || fichajeId !== emp.id) {
+            errEl.textContent = "Entra primero con tu PIN en tu página de empleado.";
+            errEl.className = "form-error visible";
+            return;
+          }
+          var desde = document.getElementById("vac-desde").value;
+          var hasta = document.getElementById("vac-hasta").value;
+          if (!fechaDeClave(desde) || !fechaDeClave(hasta)) {
+            errEl.textContent = "Elige la fecha de inicio y la de fin.";
+            errEl.className = "form-error visible";
+            return;
+          }
+          if (hasta < desde) {
+            errEl.textContent = "La fecha de fin va después de la de inicio: revisa las dos fechas.";
+            errEl.className = "form-error visible";
+            return;
+          }
+          var dur = document.getElementById("vac-duracion").value;
+          // Sin el permiso del jefe no hay medios días, aunque el aparato
+          // guardara la opción de otra empresa: solo vale el día completo.
+          if (dur !== "medio" || ajustes.vacaciones.mediosDias !== true) dur = "completo";
+          var parteSel = document.getElementById("vac-parte");
+          var sol = {
+            id: "sol" + Date.now(),
+            empleadoId: emp.id,
+            empleadoNombre: emp.nombre,
+            desde: desde,
+            hasta: hasta,
+            duracion: dur,
+            parte: dur === "medio" ? (parteSel ? parteSel.value : "manana") : "",
+            comentario: document.getElementById("vac-comentario").value.replace(/^\s+|\s+$/g, ""),
+            estado: "pendiente",
+            notaJefe: "",
+            creadaEn: Date.now(),
+            respondidaEn: 0
+          };
+          ajustes.solicitudes.push(sol);
+          guardarAjustes();
+          nubeGuardarSolicitud(sol);
+          document.getElementById("vac-comentario").value = "";
+          vacRecienEnviada = true;
+          pintarVacacionesEmpleado();
+          pintarSolicitudesAdmin();
+        });
+        var mediosOps = document.querySelectorAll(".medios-opcion");
+        for (var md = 0; md < mediosOps.length; md++) {
+          (function (btn) {
+            btn.addEventListener("click", function () {
+              ajustes.vacaciones.mediosDias = btn.getAttribute("data-medios-val") === "si";
+              guardarAjustes();
+              mediosRecienGuardado = true;
+              pintarSolicitudesAdmin();
+            });
+          })(mediosOps[md]);
+        }
+        pintarSolicitudesAdmin();
+
         function reloj() {
           var texto = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
           document.getElementById("reloj").textContent = texto;
@@ -5435,6 +5826,7 @@
         function refEmpresa(id) { return fbDb.collection("companies").doc(id); }
         function refEmpleados(id) { return refEmpresa(id).collection("employees"); }
         function refRegistros(id) { return refEmpresa(id).collection("records"); }
+        function refSolicitudes(id) { return refEmpresa(id).collection("solicitudes"); }
         function idRegistroDe(empId, fecha) { return empId + "_" + fecha; }
         // Un registro por empleado y día: fecha, entrada, pausas, salida y horas trabajadas,
         // más la lista de eventos con la hora real de cada toque, que es lo que pinta la app.
@@ -5556,6 +5948,27 @@
           });
           guardarAjustes();
         }
+        /* Las solicitudes de vacaciones viven en la nube de la empresa igual
+           que los fichajes: el empleado las crea desde su aparato, el jefe las
+           recibe en vivo en su Administración (con el aviso de pendientes) y
+           su respuesta vuelve en vivo a la pantalla del empleado. Sin nube,
+           quedan en este aparato, como los demás datos locales. */
+        function nubeGuardarSolicitud(sol) {
+          if (!fbDb || !empresaActual || !sol) return;
+          refSolicitudes(empresaActual).doc(sol.id).set({
+            empleadoId: sol.empleadoId || "",
+            empleadoNombre: sol.empleadoNombre || "",
+            desde: sol.desde || "",
+            hasta: sol.hasta || "",
+            duracion: sol.duracion === "medio" ? "medio" : "completo",
+            parte: sol.parte || "",
+            comentario: sol.comentario || "",
+            estado: sol.estado || "pendiente",
+            notaJefe: sol.notaJefe || "",
+            creadaEn: sol.creadaEn || Date.now(),
+            respondidaEn: sol.respondidaEn || 0
+          }, { merge: true }).catch(function () {});
+        }
         function nubeGuardarNombreEmpresa(nombre) {
           if (!fbDb || !modoJefeNube || !empresaActual) return;
           refEmpresa(empresaActual).set({ nombre: nombre || "" }, { merge: true }).catch(function () {});
@@ -5607,6 +6020,39 @@
           pintar();
           archivoDriveDesdeNube(ids);
         }
+        /* Lo que llega de la nube manda, como con empleados y registros; las
+           solicitudes que solo están en este aparato (creadas sin conexión)
+           se conservan y se suben en cuanto hay empresa activa. */
+        function aplicarSolicitudesNube(snap) {
+          var enNube = {};
+          var porId = {};
+          (ajustes.solicitudes || []).forEach(function (s) { if (s && s.id) porId[s.id] = s; });
+          snap.forEach(function (d) {
+            var r = d.data() || {};
+            enNube[d.id] = true;
+            porId[d.id] = {
+              id: d.id,
+              empleadoId: r.empleadoId || "",
+              empleadoNombre: r.empleadoNombre || "",
+              desde: r.desde || "",
+              hasta: r.hasta || "",
+              duracion: r.duracion === "medio" ? "medio" : "completo",
+              parte: r.parte || "",
+              comentario: r.comentario || "",
+              estado: r.estado || "pendiente",
+              notaJefe: r.notaJefe || "",
+              creadaEn: r.creadaEn || 0,
+              respondidaEn: r.respondidaEn || 0
+            };
+          });
+          ajustes.solicitudes = Object.keys(porId).map(function (k) { return porId[k]; });
+          guardarAjustes();
+          ajustes.solicitudes.forEach(function (s) { if (!enNube[s.id]) nubeGuardarSolicitud(s); });
+          pintarSolicitudesAdmin();
+          var vistaEmpAdmin = document.getElementById("vista-empleado-admin");
+          if (vistaEmpAdmin && !vistaEmpAdmin.hidden) pintarVacacionesEmpleado();
+          pintar();
+        }
         /* El archivo en Drive lo escribe solo el aparato del jefe: cuando la nube le trae
            registros nuevos o cambiados (por su id, sin duplicar), los guarda en la hoja
            «Control horario - Registros» y en la copia JSON, como hasta ahora. */
@@ -5637,6 +6083,7 @@
           soltarSubsNube();
           nubeSubs.push(refEmpleados(uid).onSnapshot(aplicarEmpleadosNube, function () {}));
           nubeSubs.push(refRegistros(uid).onSnapshot(aplicarRegistrosNube, function () {}));
+          nubeSubs.push(refSolicitudes(uid).onSnapshot(aplicarSolicitudesNube, function () {}));
           nubeSubs.push(refEmpresa(uid).onSnapshot(function (doc) {
             if (!doc.exists) return;
             var nombre = (doc.data() || {}).nombre || "";
@@ -5658,6 +6105,10 @@
           // Con la suscripción, aplicarRegistrosNube reconstruye el estado desde la
           // nube y el empleado ve «Dentro» en cualquier aparato.
           nubeSubs.push(refRegistros(empresaId).onSnapshot(aplicarRegistrosNube, function () {}));
+          // Las solicitudes también en vivo: el empleado ve en su pantalla la
+          // respuesta del jefe (aprobada o rechazada, con su nota) en cuanto
+          // el jefe la pulsa en su Administración.
+          nubeSubs.push(refSolicitudes(empresaId).onSnapshot(aplicarSolicitudesNube, function () {}));
           vaciarColaNube();
         }
         /* Datos de un empleado local para subirlo a la nube: el PIN en claro solo se
