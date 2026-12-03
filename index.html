@@ -2523,7 +2523,14 @@
           var lista = document.getElementById("solicitudes-admin-lista");
           if (!lista) return;
           var activoEl = document.activeElement;
-          if (activoEl && lista.contains(activoEl)) return; // no repintar mientras el jefe escribe la nota
+          // No repintar mientras el jefe escribe en el campo de la nota: un
+          // repintado le borraría lo escrito. Pero SOLO ese campo frena el
+          // repintado: antes lo frenaba cualquier elemento con el foco dentro
+          // de la lista, incluido el propio botón «Aprobar»/«Rechazar» al
+          // pulsarlo, así que la respuesta se guardaba pero la fila seguía
+          // enseñando «Pendiente» con la nota aún en el campo, y el jefe
+          // creía que no podía responder.
+          if (activoEl && activoEl.getAttribute && activoEl.getAttribute("data-sol-nota") !== null && lista.contains(activoEl)) return;
           var todas = (ajustes.solicitudes || []).slice().sort(function (a, b) { return (b.creadaEn || 0) - (a.creadaEn || 0); });
           if (!todas.length) {
             lista.innerHTML = '<p class="vacio">Todavía no ha llegado ninguna solicitud. Cuando un empleado pida vacaciones desde su «Mi administración», aparecerá aquí y verás el aviso de pendientes junto a «Solicitudes».</p>';
@@ -6245,6 +6252,7 @@
         }
         function encolarSolicitud(sol) {
           if (!sol || !sol.id) return;
+          if (solEliminadas[sol.id]) return; // lo eliminado no vuelve a la cola ni a la nube
           var doc = docSolicitudDe(sol);
           var item = { empresa: empresaActual || empresaRecordada || "", solId: sol.id, doc: doc, huella: JSON.stringify(doc) };
           colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === sol.id); });
@@ -6317,11 +6325,167 @@
           guardarColaSolNube();
           guardarAjustes();
         }
-        // Ids de solicitudes que el empleado ha eliminado en esta visita: las
-        // fotos de la nube que aún las traigan no las resucitan en la lista.
-        var solEliminadas = {};
+        /* ---------- Borrados y duplicados: que lleguen a todos ----------
+           Fallo del 2026-12-03 por la noche, con las dos solicitudes
+           idénticas del 09/12–11/12 de e1 en la pantalla del jefe:
+           1) El empleado eliminó una de las dos y al jefe le seguían
+              saliendo las dos. Tres causas juntas: las lápidas eran solo
+              de esta visita (al recargar se perdían y la foto de la nube
+              resucitaba la borrada); el borrado en la nube solo se
+              intentaba si en ese mismo instante había sesión, sin
+              reintento; y la fusión de las fotos en los demás aparatos era
+              de solo añadir —una solicitud que la nube ya no tenía nunca
+              desaparecía de la lista local—, así que aunque el documento
+              se borrara en la empresa, en la vista del jefe se quedaba.
+           2) La deduplicación prometida («las dos se quedan en una al
+              enviarse») solo actuaba entre solicitudes aún en la cola de
+              este aparato: enviada la primera, la segunda —otro id, el
+              mismo pedido— salía también y la fusión por id las mantenía
+              las dos para siempre.
+           Arreglo: lápidas guardadas en el aparato (no solo en memoria),
+           borrado en la nube apuntado como pendiente y reintentado hasta
+           que la empresa lo confirma por las dos vías, y una depuración
+           tras cada foto que retira lo lapidado, deja una sola de cada
+           pedido repetido (la primera creada: la misma elección en todos
+           los aparatos, porque solo depende de los datos) y retira lo que
+           la empresa ya no tiene. */
+        var CLAVE_SOL_ELIMINADAS = "control-horario-sol-eliminadas-v1";
+        var CLAVE_SOL_BORRADOS = "control-horario-sol-borrados-nube-v1";
+        var CLAVE_SOL_CONOCIDAS = "control-horario-sol-en-nube-v1";
+        // Ids de solicitudes eliminadas: las fotos de la nube que aún las
+        // traigan no las resucitan en la lista, ni tras recargar la app.
+        var solEliminadas = (function () {
+          try { var t = JSON.parse(localStorage.getItem(CLAVE_SOL_ELIMINADAS) || "{}"); return t && typeof t === "object" && !Array.isArray(t) ? t : {}; } catch (e) { return {}; }
+        })();
+        function guardarSolEliminadas() {
+          try { localStorage.setItem(CLAVE_SOL_ELIMINADAS, JSON.stringify(solEliminadas)); } catch (e) {}
+        }
+        function lapidarSolicitud(id) {
+          if (!id || solEliminadas[id]) return;
+          solEliminadas[id] = Date.now();
+          guardarSolEliminadas();
+        }
+        // Ids cuyo borrado en la nube aún no ha confirmado la empresa: se
+        // reintenta en cada vaciado de la cola hasta que los dos documentos
+        // (el de «solicitudes» y el de respaldo en «records») ya no estén.
+        var solBorradosPendientes = (function () {
+          try { var b = JSON.parse(localStorage.getItem(CLAVE_SOL_BORRADOS) || "[]"); return Array.isArray(b) ? b : []; } catch (e) { return []; }
+        })();
+        function guardarSolBorrados() {
+          try { localStorage.setItem(CLAVE_SOL_BORRADOS, JSON.stringify(solBorradosPendientes)); } catch (e) {}
+        }
+        function marcarBorradoPendiente(id) {
+          if (id && solBorradosPendientes.indexOf(id) < 0) { solBorradosPendientes.push(id); guardarSolBorrados(); }
+        }
+        // Ids que la nube de la empresa tenía en la última foto completa
+        // que vio este aparato (guardado entre visitas): sirve para saber
+        // qué solicitudes ya eran de la empresa —y por tanto, si dejan de
+        // venir en las fotos, es que se borraron allí— y para no reescribir
+        // una copia local vieja de una de ellas antes de ver la foto nueva,
+        // que la resucitaría si el empleado la había borrado.
+        var solEnNubeConocidas = (function () {
+          try { var c = JSON.parse(localStorage.getItem(CLAVE_SOL_CONOCIDAS) || "[]"); return Array.isArray(c) ? c : []; } catch (e) { return []; }
+        })();
+        function guardarSolConocidas() {
+          try { localStorage.setItem(CLAVE_SOL_CONOCIDAS, JSON.stringify(solEnNubeConocidas)); } catch (e) {}
+        }
+        // Ids presentes en la última foto de cada colección, y si ya ha
+        // llegado la primera foto de cada una en esta suscripción.
+        var solIdsDirecta = {};
+        var solIdsRespaldoFoto = {};
+        var solFotoDirecta = false;
+        var solFotoRespaldo = false;
         // Ids que la empresa ya tiene por la vía de respaldo («records»).
         var solEnRespaldo = {};
+        // Al arrancar, lo lapidado en visitas anteriores no vuelve ni a la
+        // lista local ni a la cola de envío de este aparato.
+        (function () {
+          var nAntes = (ajustes.solicitudes || []).length;
+          ajustes.solicitudes = (ajustes.solicitudes || []).filter(function (o) { return !(o && solEliminadas[o.id]); });
+          var cAntes = colaSolNube.length;
+          colaSolNube = colaSolNube.filter(function (x) { return !(x && solEliminadas[x.solId]); });
+          if (colaSolNube.length !== cAntes) guardarColaSolNube();
+          if (ajustes.solicitudes.length !== nAntes) guardarAjustes();
+        })();
+        // Borra en la nube, por las dos vías, las solicitudes lapidadas
+        // cuyo borrado la empresa aún no ha confirmado, y las retira de la
+        // lista de pendientes cuando la nube confirma. Borrar un documento
+        // que ya no existe también confirma: el objetivo es que no esté.
+        function vaciarBorradosSolicitudes() {
+          if (!fbDb || !fbUsuario || !empresaActual) return;
+          if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+          solBorradosPendientes.slice().forEach(function (id) {
+            var p1, p2;
+            try { p1 = refSolicitudes(empresaActual).doc(id).delete(); } catch (e) { p1 = Promise.reject(e); }
+            try { p2 = refRegistros(empresaActual).doc("sol_" + id).delete(); } catch (e2) { p2 = Promise.reject(e2); }
+            Promise.all([p1, p2]).then(function () {
+              solBorradosPendientes = solBorradosPendientes.filter(function (x) { return x !== id; });
+              guardarSolBorrados();
+            }).catch(function () {});
+          });
+        }
+        /* Depuración de la lista tras cada foto de la nube:
+           1) lo lapidado en este aparato no se enseña ni se envía;
+           2) el mismo pedido dos veces (pendientes con la misma clave) se
+              queda en una sola: la primera creada, con desempate por id
+              para que todos los aparatos elijan la misma; las copias se
+              lapidan y su borrado en la nube queda pendiente de confirmar;
+           3) lo que la empresa ya no tiene, este aparato tampoco: si una
+              solicitud que la nube tenía (está en solEnNubeConocidas) ya
+              no viene en ninguna de las dos fotos y no está en la cola de
+              envío de este aparato, es que se borró en la empresa —el
+              empleado la eliminó— y desaparece también de aquí, que es lo
+              que le faltaba a la vista del jefe. */
+        function depurarSolicitudes() {
+          var cambio = false;
+          var vivas = (ajustes.solicitudes || []).filter(function (o) { return o && !solEliminadas[o.id]; });
+          if (vivas.length !== (ajustes.solicitudes || []).length) cambio = true;
+          var porClave = {};
+          vivas.slice().sort(function (a, b) {
+            if ((a.creadaEn || 0) !== (b.creadaEn || 0)) return (a.creadaEn || 0) - (b.creadaEn || 0);
+            return String(a.id) < String(b.id) ? -1 : 1;
+          }).forEach(function (s) {
+            if (s.estado !== "pendiente") return;
+            var clave = claveSolicitudDe(s);
+            if (!porClave[clave]) { porClave[clave] = s; return; }
+            lapidarSolicitud(s.id);
+            marcarBorradoPendiente(s.id);
+            colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === s.id); });
+            guardarColaSolNube();
+            vivas = vivas.filter(function (o) { return o.id !== s.id; });
+            cambio = true;
+          });
+          if (solFotoDirecta && solFotoRespaldo) {
+            var conocidas = {};
+            solEnNubeConocidas.forEach(function (id) { conocidas[id] = true; });
+            vivas = vivas.filter(function (s) {
+              if (!conocidas[s.id]) return true;
+              if (solIdsDirecta[s.id] || solIdsRespaldoFoto[s.id]) return true;
+              if (solicitudEnCola(s.id)) return true;
+              lapidarSolicitud(s.id);
+              marcarBorradoPendiente(s.id);
+              cambio = true;
+              return false;
+            });
+            var nuevas = {};
+            Object.keys(solIdsDirecta).forEach(function (id) { nuevas[id] = true; });
+            Object.keys(solIdsRespaldoFoto).forEach(function (id) { nuevas[id] = true; });
+            var listaNuevas = Object.keys(nuevas).sort();
+            if (JSON.stringify(listaNuevas) !== JSON.stringify(solEnNubeConocidas.slice().sort())) {
+              solEnNubeConocidas = listaNuevas;
+              guardarSolConocidas();
+            }
+          }
+          if (cambio) {
+            ajustes.solicitudes = vivas;
+            guardarAjustes();
+            vaciarBorradosSolicitudes();
+            pintarSolicitudesAdmin();
+            var vistaEmpAdmin = document.getElementById("vista-empleado-admin");
+            if (vistaEmpAdmin && !vistaEmpAdmin.hidden) pintarVacacionesEmpleado();
+          }
+          return cambio;
+        }
         // Escribe la solicitud en la empresa: primero en su colección
         // «solicitudes»; si esa escritura es rechazada, de respaldo como
         // documento marcado «esSolicitud» en «records» (sin campo «fecha»,
@@ -6402,24 +6566,42 @@
         // desaparezca; sin sesión no hay nada que borrar: nunca llegó.
         function eliminarSolicitud(sol) {
           if (!sol || !sol.id) return;
-          solEliminadas[sol.id] = Date.now();
+          // La lápida queda guardada en el aparato (antes era solo de esta
+          // visita y al recargar se perdía) y el borrado en la nube queda
+          // apuntado como pendiente hasta que la empresa lo confirma por
+          // las dos vías: antes solo se intentaba si en ese mismo instante
+          // había sesión, y en los demás aparatos la fusión era de solo
+          // añadir, así que al jefe nunca le desaparecía de «Solicitudes».
+          lapidarSolicitud(sol.id);
+          marcarBorradoPendiente(sol.id);
           delete solEnRespaldo[sol.id];
           delete solErroresEnvio[sol.id];
           colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === sol.id); });
           guardarColaSolNube();
           ajustes.solicitudes = (ajustes.solicitudes || []).filter(function (o) { return !(o && o.id === sol.id); });
           guardarAjustes();
-          if (fbDb && fbUsuario && empresaActual) {
-            try { refSolicitudes(empresaActual).doc(sol.id).delete().catch(function () {}); } catch (e) {}
-            try { refRegistros(empresaActual).doc("sol_" + sol.id).delete().catch(function () {}); } catch (e2) {}
-          }
+          vaciarBorradosSolicitudes();
         }
         function vaciarColaSolicitudes() {
           if (!fbDb || !fbUsuario || !empresaActual) return;
           if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+          vaciarBorradosSolicitudes();
           var clavesEnviadas = {};
           colaSolNube.slice().forEach(function (item) {
             if (!item || !item.solId || !item.doc) return;
+            // Lo eliminado no se envía: se retira de la cola sin escribir.
+            if (solEliminadas[item.solId]) {
+              colaSolNube = colaSolNube.filter(function (x) { return !(x && x.solId === item.solId); });
+              guardarColaSolNube();
+              return;
+            }
+            // Una solicitud que la empresa ya tenía en la última visita no
+            // se reescribe hasta ver la foto completa de esta visita: si el
+            // empleado la borró en la empresa, reescribirla desde esta
+            // copia local vieja la resucitaría antes de que la depuración
+            // la retire. Las solicitudes nuevas de verdad (nunca vistas en
+            // la nube) salen como siempre.
+            if (!(solFotoDirecta && solFotoRespaldo) && solEnNubeConocidas.indexOf(item.solId) >= 0) return;
             // Una solicitud apuntada sin empresa (creada antes de conectarse)
             // se adopta para la empresa activa en este aparato; una de otra
             // empresa se queda esperando a su empresa.
@@ -6456,6 +6638,7 @@
         // quedado en la cola, pendiente de enviar.
         function nubeGuardarSolicitud(sol) {
           if (!sol || !sol.id) return Promise.resolve(false);
+          if (solEliminadas[sol.id]) return Promise.resolve(false); // lo eliminado no se reenvía
           encolarSolicitud(sol);
           if (!fbDb || !empresaActual || !fbUsuario) {
             intentarSesionAnonimaEmpresa();
@@ -6633,14 +6816,18 @@
            solicitudes que solo están en este aparato (creadas sin conexión)
            se conservan y se suben en cuanto hay empresa activa. */
         function aplicarSolicitudesNube(snap) {
+          solFotoDirecta = true;
+          solIdsDirecta = {};
           var enNube = {};
           var porId = {};
           (ajustes.solicitudes || []).forEach(function (s) { if (s && s.id) porId[s.id] = s; });
+          var reenviar = [];
           snap.forEach(function (d) {
             var r = d.data() || {};
             if (solEliminadas[d.id]) return;
             enNube[d.id] = true;
-            porId[d.id] = {
+            solIdsDirecta[d.id] = true;
+            var entrante = {
               id: d.id,
               empleadoId: r.empleadoId || "",
               empleadoNombre: r.empleadoNombre || "",
@@ -6654,9 +6841,25 @@
               creadaEn: r.creadaEn || 0,
               respondidaEn: r.respondidaEn || 0
             };
+            // Manda la versión ya respondida, como en la vía de respaldo:
+            // antes la foto pisaba siempre la copia local, y la respuesta
+            // que el jefe acababa de dar —aún subiendo, o subida solo por
+            // «records» porque «solicitudes» rechazó el escrito— volvía a
+            // «pendiente» sin su nota en su propia pantalla al llegar la
+            // siguiente foto: otro motivo del «no puede responder». Si la
+            // copia local es la respondida y la de la nube aún no, la local
+            // se queda y se vuelve a enviar.
+            var previa = porId[d.id];
+            if (!previa || (previa.estado === "pendiente" && entrante.estado !== "pendiente") || (entrante.respondidaEn || 0) > (previa.respondidaEn || 0)) {
+              porId[d.id] = entrante;
+            } else if ((previa.respondidaEn || 0) > (entrante.respondidaEn || 0) || (previa.estado !== "pendiente" && entrante.estado === "pendiente")) {
+              reenviar.push(previa);
+            }
           });
           ajustes.solicitudes = Object.keys(porId).map(function (k) { return porId[k]; });
           guardarAjustes();
+          depurarSolicitudes();
+          reenviar.forEach(function (s) { nubeGuardarSolicitud(s); });
           ajustes.solicitudes.forEach(function (s) { if (!enNube[s.id] && !solEnRespaldo[s.id]) nubeGuardarSolicitud(s); });
           pintarSolicitudesAdmin();
           var vistaEmpAdmin = document.getElementById("vista-empleado-admin");
@@ -6671,6 +6874,12 @@
            El espejo de fichajes ignora estos documentos porque no llevan
            campo «fecha». */
         function aplicarSolicitudesRespaldo(snap) {
+          solFotoRespaldo = true;
+          solIdsRespaldoFoto = {};
+          snap.forEach(function (d) {
+            var r0 = d.data() || {};
+            if (r0.esSolicitud === true && r0.solId) solIdsRespaldoFoto[r0.solId] = true;
+          });
           var porId = {};
           (ajustes.solicitudes || []).forEach(function (s) { if (s && s.id) porId[s.id] = s; });
           var cambio = false;
@@ -6704,9 +6913,17 @@
               cambio = true;
             }
           });
-          if (!cambio) return;
-          ajustes.solicitudes = Object.keys(porId).map(function (k) { return porId[k]; });
-          guardarAjustes();
+          if (cambio) {
+            ajustes.solicitudes = Object.keys(porId).map(function (k) { return porId[k]; });
+            guardarAjustes();
+          }
+          // Aunque la foto no traiga nada nuevo, la depuración tiene que
+          // correr igual: que una solicitud haya DESAPARECIDO de la foto
+          // (el empleado la eliminó y la empresa ya no la tiene) también es
+          // un cambio, y es justo el que hace que al jefe le desaparezca de
+          // su lista.
+          var dep = depurarSolicitudes();
+          if (!cambio && !dep) return;
           pintarSolicitudesAdmin();
           var vistaEmpAdmin = document.getElementById("vista-empleado-admin");
           if (vistaEmpAdmin && !vistaEmpAdmin.hidden) pintarVacacionesEmpleado();
@@ -6736,6 +6953,13 @@
         function soltarSubsNube() {
           nubeSubs.forEach(function (u) { try { u(); } catch (e) {} });
           nubeSubs = [];
+          // Las fotos de la nueva suscripción aún no han llegado: hasta que
+          // lleguen las dos, la depuración no retira nada por ausencia y la
+          // cola no reescribe solicitudes que la empresa ya tenía.
+          solFotoDirecta = false;
+          solFotoRespaldo = false;
+          solIdsDirecta = {};
+          solIdsRespaldoFoto = {};
         }
         function suscribirJefe(uid) {
           soltarSubsNube();
