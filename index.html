@@ -1186,7 +1186,7 @@
         <h2 class="paso">Administración protegida con PIN</h2>
         <div class="tarjeta pin-tarjeta">
           <p class="pin-texto">Escribe el PIN de 4 cifras para entrar</p>
-          <p class="pin-ayuda">Solo puede entrar quien sepa el PIN.</p>
+          <p class="pin-ayuda">Solo puede entrar quien sepa el PIN. En este aparato solo se pide una vez: al entrar queda recordado y la rueda dentada abrirá Administración directamente, sin volver a pedirlo en cada visita ni al recargar. Si compartes el aparato, bloquea la administración al terminar con el botón «Bloquear administración», al final de Administración.</p>
           <div class="pin-puntos" id="pin-puntos" aria-hidden="true">
             <span class="pin-punto"></span><span class="pin-punto"></span><span class="pin-punto"></span><span class="pin-punto"></span>
           </div>
@@ -1241,7 +1241,7 @@
           <button type="button" class="btn-sin-cambiar" id="btn-sin-cambiar">Entrar sin cambiarlo ahora</button>
         </div>
 
-        <div class="pin-ok" id="pin-ok" hidden>✔ PIN cambiado y guardado. La próxima vez entra con el PIN nuevo.</div>
+        <div class="pin-ok" id="pin-ok" hidden>✔ PIN cambiado y guardado. En este aparato queda recordado con el PIN nuevo: no tendrás que escribirlo cada vez.</div>
 
         <h2 class="paso"><button type="button" class="cab-plegable" aria-expanded="false" aria-controls="cuerpo-equipo"><span>El equipo hoy</span><span class="flecha" aria-hidden="true">▸</span></button></h2>
         <div class="cuerpo-plegable" id="cuerpo-equipo" hidden>
@@ -1758,6 +1758,9 @@
         </div>
         </div>
 
+        <button type="button" class="reiniciar" id="btn-bloquear-admin">Bloquear administración</button>
+        <p class="nota-final">Tu PIN está recordado en este aparato: por eso entras a Administración sin teclearlo cada vez. Al bloquear, este aparato lo olvida y la próxima vez que pulses la rueda dentada te lo pedirá otra vez. Úsalo si compartes el aparato; si es solo tuyo, no hace falta bloquear.</p>
+
         <button type="button" class="reiniciar" id="btn-reiniciar">Borrar datos de prueba</button>
         <p class="nota-final">Al borrar, se eliminan todos los fichajes guardados en este dispositivo, para empezar de cero. Los empleados y el PIN se quedan como están.</p>
       </section>
@@ -1797,8 +1800,30 @@
         var empleadoActual = null;
         var mensaje = "";
 
-        // Estado solo de esta sesión: al recargar o cerrar, hay que poner el PIN otra vez.
-        var desbloqueado = false;
+        /* Desbloqueo de Administración RECORDADO en este aparato. Antes era
+           solo de la sesión: había que teclear el PIN en cada visita y en
+           cada recarga («no puede ser que tenga que grabar el pin todo el
+           rato», Pedro 2026-12-04). Ahora, al acertar el PIN, este aparato
+           guarda una marca con el PIN vigente; al cargar, si la marca
+           coincide con el PIN actual, Administración ya entra desbloqueada
+           y la rueda dentada va directa, sin pedir el PIN otra vez. Si el
+           PIN cambia, la marca se renueva con el PIN nuevo (quien lo cambia
+           ya está dentro). El jefe puede olvidar la marca cuando quiera con
+           «Bloquear administración», al final de Administración, y la marca
+           se olvida sola al desconectar Google en este aparato. La marca
+           vive solo en este aparato, como el propio PIN: no viaja a la
+           nube ni a Drive. */
+        var CLAVE_ADMIN_RECORDADO = "control-horario-admin-recordado-v1";
+        function adminRecordadoValor() {
+          try { return localStorage.getItem(CLAVE_ADMIN_RECORDADO) || ""; } catch (eRec) { return ""; }
+        }
+        function adminRecordar() {
+          try { localStorage.setItem(CLAVE_ADMIN_RECORDADO, ajustes.pin); } catch (eRec2) {}
+        }
+        function adminOlvidar() {
+          try { localStorage.removeItem(CLAVE_ADMIN_RECORDADO); } catch (eRec3) {}
+        }
+        var desbloqueado = !!ajustes.pin && adminRecordadoValor() === ajustes.pin;
         var avisoPinDescartado = false;
         var pinRecienCambiado = false;
         var pinTecleado = "";
@@ -4339,6 +4364,7 @@
           if (pinTecleado.length === 4) {
             if (pinTecleado === ajustes.pin) {
               desbloqueado = true;
+              adminRecordar();
               pinTecleado = "";
               pintarPin();
               pintar();
@@ -4369,7 +4395,7 @@
            La primera vez (jefe aún no conectado con Google en este aparato) la rueda
            dentada pide entrar con Google y solo después pasa al PIN. Una vez registrado,
            el correo queda guardado en este aparato y la rueda va SIEMPRE directa al PIN
-           (o a Administración si ya puso el PIN en esta visita), sin volver a pedir
+           (o a Administración si el PIN ya está recordado en este aparato), sin volver a pedir
            Google: entrar como administrador es cosa del PIN, no de Google. La sesión
            de Google solo sirve para guardar en Drive y para la nube, y se renueva en
            silencio y en segundo plano al cargar la página y al pulsar la rueda; si esa
@@ -4416,7 +4442,8 @@
           if (window.location.protocol === "file:") { mostrarVista("admin"); return; }
           if (!googleRegistrado()) { desbloqueado = false; mostrarPuertaGoogle(""); return; }
           // Ya registrado en este aparato: directo al PIN (mostrarVista enseña el PIN
-          // si aún no lo ha puesto en esta visita, o Administración si ya entró).
+          // solo si este aparato aún no lo tiene recordado; si lo tiene, entra
+          // directa a Administración, sin pedir el PIN otra vez).
           // Google no vuelve a pedirse para entrar: solo se renueva por detrás.
           mostrarVista("admin");
           renovarGoogleEnSegundoPlano();
@@ -4636,6 +4663,10 @@
           }
           ajustes.pin = nuevo1;
           guardarAjustes();
+          // La marca de «ya entré» se renueva con el PIN nuevo: quien lo
+          // acaba de cambiar está dentro y no tiene que volver a teclearlo
+          // ni en esta visita ni en las siguientes en este aparato.
+          adminRecordar();
           pinRecienCambiado = true;
           avisoPinDescartado = true;
           if (okEl) {
@@ -5234,6 +5265,8 @@
           nubeSalir();
           // Desconectar desregistra al jefe en este aparato: la próxima vez que pulse
           // la rueda dentada se le pedirá entrar con Google otra vez, antes del PIN.
+          // Y se olvida también la marca de PIN recordado de este aparato.
+          adminOlvidar();
           ajustes.google.email = "";
           guardarAjustes();
           googleOkTexto = "";
@@ -6013,6 +6046,18 @@
         document.getElementById("btn-pausa").addEventListener("click", function () { fichar("pausa"); });
         document.getElementById("btn-volver").addEventListener("click", function () { fichar("volver"); });
         document.getElementById("btn-salir").addEventListener("click", function () { fichar("salida"); });
+
+        /* Bloquear administración: olvida en este aparato la marca de PIN
+           recordado y vuelve a Fichar. La próxima entrada a Administración
+           pedirá el PIN otra vez; al acertarlo, volverá a quedar recordado. */
+        document.getElementById("btn-bloquear-admin").addEventListener("click", function () {
+          adminOlvidar();
+          desbloqueado = false;
+          pinTecleado = "";
+          pintarPin();
+          document.getElementById("pin-error").className = "pin-error";
+          mostrarVista("empleado");
+        });
 
         var reinicioArmado = false;
         var btnReiniciar = document.getElementById("btn-reiniciar");
