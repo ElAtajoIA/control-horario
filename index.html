@@ -6599,6 +6599,36 @@
           };
         }
 
+        /* ---------- Identidad y unión de eventos ----------
+           Un registro de un día es una lista de hechos con su hora (entrada,
+           pausa, vuelta, salida): los hechos no se editan ni se borran, solo
+           se añaden. Dos copias del mismo día se fusionan por unión: un
+           evento es el mismo si coinciden tipo y hora, y la unión ordenada
+           por hora nunca pierde un hecho que una de las copias ya tenga. */
+        function claveEvento(e) { return e.tipo + "@" + e.t; }
+        function eventosCubiertos(evs, referencia) {
+          var claves = {};
+          (referencia || []).forEach(function (e) { claves[claveEvento(e)] = true; });
+          return (evs || []).every(function (e) { return !!claves[claveEvento(e)]; });
+        }
+        function unionEventos(a, b) {
+          var claves = {}, out = [];
+          [a, b].forEach(function (lista) {
+            (lista || []).forEach(function (e) {
+              var k = claveEvento(e);
+              if (!claves[k]) { claves[k] = true; out.push(e); }
+            });
+          });
+          return out.sort(function (x, y) { return x.t - y.t; });
+        }
+        // ¿La cola ya guarda una copia de ese día que trae todos esos eventos?
+        function colaCubre(empId, fecha, evs) {
+          var rid = idRegistroDe(empId, fecha);
+          return colaNube.some(function (x) {
+            return x && x.recordId === rid && x.empresa === empresaActual && eventosCubiertos(evs, x.doc.eventos || []);
+          });
+        }
+
         /* ---------- Cola de fichajes sin conexión ----------
            Si el móvil no tiene internet al fichar, el registro del día (con la hora real
            del toque) queda en esta cola y se envía a Firestore en cuanto vuelve internet. */
@@ -6637,12 +6667,35 @@
                 var evsNube = (r.eventos || []).slice().sort(function (a, b) { return a.t - b.t; });
                 var nubeCerrado = estadoDe(evsNube) === "fuera";
                 var colaCerrada = estadoDe(item.doc.eventos || []) === "fuera";
-                var superada = (nubeCerrado && !colaCerrada) ||
-                  (nubeCerrado === colaCerrada && (item.doc.actualizado || 0) <= (r.actualizado || 0));
+                // La copia encolada solo está superada si la nube YA trae
+                // todos sus eventos. Antes bastaba comparar el sello
+                // «actualizado»: una copia de la nube con el sello igual o
+                // más reciente pero SIN el último fichaje (una escritura
+                // rechazada que la nube revierte, u otro aparato que sube
+                // su copia vieja del día con sello nuevo) retiraba la
+                // encolada, y la foto siguiente pisaba el aparato con el
+                // día sin ese fichaje: así se perdió una pausa el
+                // 2026-12-04 (se veía «En pausa» un segundo y medio y la
+                // pantalla volvía sola a «Dentro», sin pausa en el día).
+                var cubierta = eventosCubiertos(item.doc.eventos || [], evsNube);
+                var superada = (nubeCerrado && !colaCerrada && cubierta) ||
+                  (nubeCerrado === colaCerrada && cubierta && (item.doc.actualizado || 0) <= (r.actualizado || 0));
                 if (superada) {
                   colaNube = colaNube.filter(function (x) { return x !== item; });
                   guardarColaNube();
                   return;
+                }
+                // Si la nube trae eventos que la encolada no tiene (un
+                // cierre automático escrito por otro aparato, p. ej.), la
+                // subida lleva la unión de las dos copias: subir solo la
+                // encolada con «merge» sustituiría la lista de eventos de
+                // la nube y borraría los suyos.
+                var unidos = unionEventos(evsNube, item.doc.eventos || []);
+                if (unidos.length !== (item.doc.eventos || []).length) {
+                  if (!datos[item.empId]) datos[item.empId] = {};
+                  datos[item.empId][item.fecha] = unidos;
+                  item.doc = docRegistroDe(item.empId, item.fecha);
+                  guardarFichajes();
                 }
               }
               return ref.set(item.doc, { merge: true }).then(function () {
@@ -7324,6 +7377,15 @@
           // - Lo que la nube aún no tiene (un fichaje sin internet que
           //   ningún otro aparato conoce) sigue mandando en este aparato y
           //   se queda en la cola hasta que suba.
+          // - Y tras la cola, fusión por unión con los datos locales de
+          //   este aparato (2026-12-04): la encolada se retira solo cuando
+          //   la foto ya trae todos sus eventos —no por el sello solo— y
+          //   ningún hecho local que la nube aún no traiga desaparece de
+          //   la pantalla ni del aparato; lo rescatado se vuelve a enviar.
+          //   Sin esto, una pausa cuya escritura la nube revertía (o que
+          //   otro aparato pisaba con su copia vieja del día) se veía un
+          //   segundo y medio y la pantalla volvía sola a «Dentro», con
+          //   el día enseñando solo la entrada.
           var colaCambiada = false;
           colaNube = colaNube.filter(function (item) {
             if (item.empresa !== empresaActual) return true;
@@ -7341,16 +7403,59 @@
               return true;
             }
             if ((item.doc.actualizado || 0) > info.actualizado) {
-              nuevo[item.empId][item.fecha] = evsCola;
+              nuevo[item.empId][item.fecha] = unionEventos(nuevo[item.empId][item.fecha], evsCola);
               return true;
             }
-            colaCambiada = true;
-            return false;
+            // Con el mismo estado y un sello que no es más reciente, la
+            // encolada solo se retira si la foto YA trae todos sus eventos:
+            // esa es la confirmación de que la nube la tiene. Antes se
+            // retiraba por el sello solo, y si la foto era la reversión de
+            // una escritura rechazada (o la copia vieja de otro aparato),
+            // el fichaje se quedaba sin copia en la cola y la foto lo
+            // borraba también de este aparato (la pausa perdida del
+            // 2026-12-04: «En pausa» un segundo y medio y vuelta a
+            // «Dentro», con el día enseñando solo la entrada).
+            if (eventosCubiertos(evsCola, nuevo[item.empId][item.fecha])) {
+              colaCambiada = true;
+              return false;
+            }
+            nuevo[item.empId][item.fecha] = unionEventos(nuevo[item.empId][item.fecha], evsCola);
+            return true;
           });
           if (colaCambiada) guardarColaNube();
+          // Fusión con lo que este aparato ya tenía fichado: una foto de
+          // la nube nunca borra un hecho local que la nube aún no trae.
+          // El registro es una lista de hechos con hora, así que la copia
+          // buena es la unión de las dos, ordenada por hora. Si el día ya
+          // está cerrado en la nube, solo se rescatan los hechos locales
+          // de antes del cierre (una pausa cuya subida falló, p. ej.): el
+          // cierre sigue mandando y el día no se reabre. Lo rescatado que
+          // la nube aún no tiene se vuelve a enviar, para que la empresa
+          // acabe teniendo el día completo.
+          var reenviar = [];
+          Object.keys(datos).forEach(function (empId) {
+            var porDiaLocal = datos[empId] || {};
+            Object.keys(porDiaLocal).forEach(function (fecha) {
+              var locales = porDiaLocal[fecha] || [];
+              if (!locales.length) return;
+              if (!nuevo[empId]) nuevo[empId] = {};
+              var deNube = nuevo[empId][fecha] || [];
+              var faltan = locales.filter(function (e) {
+                return !deNube.some(function (n) { return claveEvento(n) === claveEvento(e); });
+              });
+              if (deNube.length && estadoDe(deNube) === "fuera") {
+                var tCierre = deNube[deNube.length - 1].t;
+                faltan = faltan.filter(function (e) { return e.t <= tCierre; });
+              }
+              if (!faltan.length) return;
+              nuevo[empId][fecha] = unionEventos(deNube, faltan);
+              if (empresaActual && !colaCubre(empId, fecha, nuevo[empId][fecha])) reenviar.push([empId, fecha]);
+            });
+          });
           datos = nuevo;
           guardarFichajes();
           pintar();
+          reenviar.forEach(function (par) { nubeEnviarRegistro(par[0], par[1]); });
           archivoDriveDesdeNube(ids);
         }
         /* Lo que llega de la nube manda, como con empleados y registros; las
