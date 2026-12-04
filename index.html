@@ -1738,7 +1738,7 @@
           <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Si la activas</strong>, cuando un empleado completa las horas que le tocan ese día —las de su horario, o si no tiene horario, las de su contrato— su jornada se cierra sola en esa hora exacta, como si hubiera pulsado «Salir». En su lista de fichajes del día quedará escrito <strong>«Salida automática»</strong> con esa hora, para que se vea que el cierre lo hizo el sistema y no el empleado.</p>
           <p class="pin-ayuda" style="margin-bottom:6px;"><strong>El cierre lo escribe el primer aparato de la empresa que vea las horas cumplidas</strong>, con la opción activada: el que registró la entrada, el del propio empleado o el tuyo de jefe, y el cierre se sincroniza a todos. La opción se guarda en la nube de tu empresa: al activarla aquí se enciende también en el aparato del empleado, que es donde corre su reloj. Ningún servidor cierra jornadas con la app cerrada en todas partes: hace falta que al menos un aparato de la empresa tenga la app abierta.</p>
           <p class="pin-ayuda" style="margin-bottom:6px;"><strong>Si ese aparato está apagado o con la app cerrada</strong> cuando se cumplen las horas, no pasa nada: al abrir la app, la jornada se cierra con la hora exacta en que se cumplieron las horas, no con la hora de abrirla.</p>
-          <p class="pin-ayuda"><strong>Las horas de más no se borran nunca.</strong> El cierre automático cierra la jornada a su hora, pero no recorta nada: si el empleado sigue trabajando después, que pulse «Entrar» otra vez y ese tiempo se suma como <strong>horas extra</strong>, que verás abajo y en «El equipo hoy». El registro queda completo, tal y como ha pasado.</p>
+          <p class="pin-ayuda"><strong>Las horas de más no se borran nunca.</strong> El cierre automático cierra la jornada a su hora, pero no recorta nada: si el empleado sigue trabajando después, que pulse «Entrar» otra vez y ese tiempo se suma como <strong>horas extra</strong>, que verás abajo y en «El equipo hoy». Ese rato extra no lo cierra el automático: lo cierra el propio empleado con «Salir» cuando termine. El registro queda completo, tal y como ha pasado.</p>
           <div class="modo-lista" id="cierre-lista">
             <button type="button" class="modo-opcion cierre-opcion" data-cierre-val="si" aria-pressed="false">
               <span class="modo-nombre">Cierre automático activado</span>
@@ -3275,25 +3275,47 @@
              se revisan los días anteriores que quedaran abiertos.
            - Nada se recorta: lo trabajado hasta el cierre queda tal cual, y si
              el empleado sigue trabajando después, vuelve a pulsar «Entrar» y
-             ese tiempo se suma como horas extra, visibles para el jefe. */
+             ese tiempo se suma como horas extra, visibles para el jefe. Ese
+             tramo extra NO lo cierra el automático: empieza después de un
+             cierre con las horas ya cumplidas y lo cierra el empleado con
+             «Salir» (ver instanteCierreAuto). */
         function instanteCierreAuto(eventos, objetivoMs) {
           var acumulado = 0, inicio = null, ultimaParada = null;
+          // Tramo extra: el que empieza DESPUÉS de un cierre (salida o salida
+          // automática) con las horas del día ya cumplidas. Ese tramo son
+          // horas extra: el cierre automático no se dispara en él y lo cierra
+          // el empleado con «Salir». Antes el automático lo cerraba en el
+          // mismo minuto de la re-entrada —devolvía el inicio del tramo
+          // porque el acumulado ya llegaba al objetivo— y el empleado no
+          // podía hacer horas extra aunque siguiera trabajando.
+          // Ojo: si el cierre anterior fue SIN cumplir las horas (salir a
+          // las 5 h 56 min de 8 h y volver a entrar), el tramo no es extra:
+          // el cierre automático sí se dispara, a la hora exacta en que se
+          // cumplan las horas.
+          var cerradoCumplido = false, inicioEsExtra = false;
           for (var i = 0; i < eventos.length; i++) {
             var e = eventos[i];
-            if (e.tipo === "entrada" || e.tipo === "volver") { if (inicio === null) inicio = e.t; }
+            if (e.tipo === "entrada" || e.tipo === "volver") {
+              if (inicio === null) { inicio = e.t; inicioEsExtra = cerradoCumplido; }
+            }
             else if (e.tipo === "pausa") {
               if (inicio !== null) { acumulado += e.t - inicio; inicio = null; }
               ultimaParada = e.t;
             } else if (e.tipo === "salida" || e.tipo === "salida_auto") {
               if (inicio !== null) { acumulado += e.t - inicio; inicio = null; }
+              if (acumulado >= objetivoMs) cerradoCumplido = true;
             }
           }
           if (inicio !== null) {
+            // Tramo extra en curso: no hay cierre automático que calcular.
+            if (inicioEsExtra) return null;
             // Tramo en curso: la hora exacta es el inicio del tramo más lo que
             // faltaba para cumplir el objetivo cuando empezó el tramo.
             if (acumulado >= objetivoMs) return inicio;
             return inicio + (objetivoMs - acumulado);
           }
+          // En pausa dentro del tramo extra: tampoco cierra el automático.
+          if (cerradoCumplido) return null;
           // En pausa con las horas ya cumplidas: la jornada terminó cuando paró.
           if (acumulado >= objetivoMs && ultimaParada !== null) return ultimaParada;
           return null;
